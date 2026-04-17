@@ -10,6 +10,15 @@
 ### [codex/runtime-tests-cmake](https://github.com/Cookie4Cat/cinderx/tree/codex/runtime-tests-cmake)
 补通 `GCC 14.2 + CMake` 环境下的 `RuntimeTests` 构建与运行链路，主要用于后续 JIT/HIR/runtime helper 的 focused correctness 验证。
 
+### [codex/load-attr-method-with-values](https://github.com/Cookie4Cat/cinderx/tree/codex/load-attr-method-with-values)
+把 `CPython 3.14` 的 `LOAD_ATTR_METHOD_WITH_VALUES` specialization 真正接进 CinderX，减少 `richards`、`deltablue` 里重复实例方法加载的通用 method lookup / attr glue 开销。
+
+### [codex/rebind-aware-load-global-guard](https://github.com/Cookie4Cat/cinderx/tree/codex/rebind-aware-load-global-guard)
+针对会被模块函数反复 `STORE_GLOBAL` 重绑定的 heap-object 全局，改用 `GuardType(exact)` 而不是 `GuardIs`，主要解决 `deltablue` 中 `planner` 的 `LOAD_GLOBAL` deopt 问题。
+
+### [codex/binary-op-subtract-int-fast-path](https://github.com/Cookie4Cat/cinderx/tree/codex/binary-op-subtract-int-fast-path)
+针对 `raytrace` 中 `Point.__sub__` 的混合 `int/float` 减法热点，把 `BINARY_OP_SUBTRACT_INT` 从“硬 guard + deopt”改成更窄的 subtract helper fast path，尽量把常见减法留在 JIT 中执行。
+
 ## JIT 优化记录
 
 ### [利用 CPython 3.14 的 `LOAD_ATTR_INSTANCE_VALUE` / `STORE_ATTR_INSTANCE_VALUE`](https://github.com/Cookie4Cat/cinderx/tree/codex/attr-instance-value-fast-path)
