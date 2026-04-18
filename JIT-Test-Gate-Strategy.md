@@ -144,3 +144,13 @@ Weekly 现阶段的职责主要是：
 ## 一句话执行版
 
 PR 用 `Lib/test + test_cinderx + RuntimeTests` 守住主正确性，其中 `Lib/test` 跑 `no-jit / jit-all / adaptive-aware`，`RuntimeTests` 和 `test_cinderx` 覆盖 `release / debug`；nightly 专门补 `ASAN + 多线程编译 + repeat/stress + 更完整性能回归`；weekly 先做长跑稳定性和性能趋势，`UBSAN / TSAN` 后续实现。
+
+## Related Pages
+
+- [JIT Correctness Validation Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Validation-Strategy)
+- [Stage 1 - Bytecode Builder and Preload](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-1-Bytecode-Builder-Preload)
+- [Stage 2 - HIR](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-2-HIR)
+- [Stage 3 - LIR and Regalloc](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-3-LIR-and-Regalloc)
+- [Stage 4 - Codegen and Runtime Helpers](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-4-Codegen-and-Runtime-Helpers)
+- [Stage 5 - Deopt Frame and Refcount](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-5-Deopt-Frame-and-Refcount)
+- [Stage 6 - End-to-End Python Semantics](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-6-End-to-End-Python-Semantics)
