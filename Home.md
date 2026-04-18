@@ -41,6 +41,11 @@
 
 围绕 `meteor_contest:solve()` 里的热点容器操作，接住 `list[:]` full-copy specialization、exact `list[int]` / `list[idx] = value` fast path，并把一元 `min(set/frozenset)` 改写成更窄的 runtime helper。
 
+### [codex/arm-benchmark-tooling](https://github.com/Cookie4Cat/cinderx/tree/codex/arm-benchmark-tooling)
+对应方法论记录：[JIT Optimization Playbook](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Playbook)
+
+单独整理 ARM benchmark 辅助脚本，包含真实 `pyperformance` worker 路径和本地到远端的 bench orchestration 工具，方便后续独立维护和清理主工作树。
+
 ## JIT 优化记录
 
 ### [利用 CPython 3.14 的 `LOAD_ATTR_INSTANCE_VALUE` / `STORE_ATTR_INSTANCE_VALUE`](https://github.com/Cookie4Cat/cinderx/wiki/JIT-LOAD_ATTR_INSTANCE_VALUE)
@@ -65,3 +70,4 @@
 3. `LOAD_GLOBAL` guard 策略
 4. `meteor_contest` 的容器 fast path
 5. 数值 benchmark 的 subtract fast path
+6. ARM benchmark tooling 和 playbook

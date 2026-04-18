@@ -188,7 +188,14 @@
 - `build/arm/remote_pyperf_runner.py`
 - `build/arm/local_arm_bench.py`
 
-它们的定位更适合视为“本地开发辅助脚本”，而不是 CinderX 核心代码的一部分。
+它们已经单独整理到这个分支：
+
+- [`codex/arm-benchmark-tooling`](https://github.com/Cookie4Cat/cinderx/tree/codex/arm-benchmark-tooling)
+
+对应文件链接：
+
+- [`build/arm/remote_pyperf_runner.py`](https://github.com/Cookie4Cat/cinderx/blob/codex/arm-benchmark-tooling/build/arm/remote_pyperf_runner.py)
+- [`build/arm/local_arm_bench.py`](https://github.com/Cookie4Cat/cinderx/blob/codex/arm-benchmark-tooling/build/arm/local_arm_bench.py)
 
 ### 这两个脚本分别负责什么
 
@@ -208,15 +215,15 @@
 
 ### 它们应该怎么管理
 
-当前这两个脚本更像“实战中有用的 bench tooling”，不是稳定 API。
+当前这两个脚本更像“bench tooling 分支上的开发辅助工具”，不是稳定 API。
 
-所以更推荐的做法是：
+更推荐的做法是：
 
-- 代码先保留，方便后续继续做 ARM A/B
+- 代码单独放在 tooling 分支里，方便后续继续做 ARM A/B
 - 文档里说明用途即可，不需要像核心优化逻辑那样详细维护
-- 如果后续要清理工作树，可以把它们单独挪到一个 bench-tooling 分支，或者整理后正式纳入仓库
+- 如果后续要清理主工作树，可以优先保留这一条 bench-tooling 分支，而不是把脚本混在优化分支里
 
-需要注意的是：这两个脚本目前还是本地开发辅助文件，并不在所有 GitHub 分支上都存在，所以这页不直接给它们放仓库链接，避免出现打不开的引用。
+需要注意的是：这两个脚本只在专门的 tooling 分支上维护，不保证在所有优化分支上都同步存在，所以文档链接统一指向 `codex/arm-benchmark-tooling`。
 
 ## 11. 一个简单的总原则
 
