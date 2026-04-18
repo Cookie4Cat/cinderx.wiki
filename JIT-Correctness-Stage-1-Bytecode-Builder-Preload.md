@@ -1,47 +1,68 @@
-# JIT Correctness Stage 1 - Bytecode Builder and Preload
+# JIT Correctness Stage 1 - Bytecode, Builder, and Preload
 
-这一层要证明的是：从 `CPython bytecode + runtime information` 构建出来的 JIT 输入语义是对的。
+这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，bytecode、builder 和 preload 这一层本身要怎么证明没有把语义改坏。
 
-## 这一层要保持什么
+## 第一原则
 
-- bytecode 被正确理解
+`preloader` 是唯一允许执行 Python 代码的地方。
+
+这不是风格建议，而是 Stage 1 的硬规则。任何 builder、opcode 处理、早期推断、profile 消费逻辑，只要会执行 Python 代码，就必须明确归入 preload 语义并受 preload 规则约束。
+
+这条规则来自现有文档：
+
+- `cinderx/Docs/Jit/preloading.md`
+
+后续所有 Stage 1 检查，都围绕这条规则展开。
+
+## 这一层要证明什么
+
+- bytecode 被正确解释
 - stack effect 正确
-- CFG 和异常边正确
-- bytecode offset 正确
-- preload 产生的类型/对象信息没有越界承诺
+- control flow 和异常边正确
+- specialized / adaptive opcode 的输入语义被正确消费
+- preload 得到的信息来源正确，而且没有越权承诺
 
-## 这层最容易出的错
+## 这一层最容易出的错
 
-- stack push/pop 数量错
-- control flow / exception edge 错
-- adaptive / specialized opcode 理解错
-- preload 把“当前观察到的事实”错当成“永远成立的事实”
-- 在 preload 阶段依赖了不稳定状态
+- bytecode offset 错
+- 栈平衡错
+- specialized opcode 解释错
+- preload 把运行时观察结果错当成永久事实
+- builder 或早期逻辑绕开 preload，私自执行 Python 代码
 
 ## 工程上的证明策略
 
-- 为每个 opcode 或 specialized opcode 写清语义归属点
-- 把 builder 规则收敛成 `opcode -> HIR pattern`
-- preload 推断要标清来源：
+- 先明确每个 opcode 或 specialized opcode 的语义归属点
+- builder 规则写成 `opcode -> HIR pattern`
+- preload 的每条推断都说明来源：
   - 静态保证
   - runtime 观察
   - guarded assumption
-- 对 adaptive/specialized opcode 明确：
-  - 是直接保留 specialized 语义
-  - 还是 unspecialize 后再编译
-  - 还是只把它当 hint
+- 任何靠 preload 获得的前提，都必须能被 guard 保住，或者在失效时回退
 
 ## 机器检查
 
-- bytecode offset / stack effect 验证
-- CFG 构建验证
-- preload 信息来源校验
-- 任何 preload 前提都必须能回退或被 guard 保护
+- bytecode offset 和 stack effect 检查
+- builder 产物的 CFG 基本合法性检查
+- preload 信息来源检查
+- 审查“是否执行 Python 代码”这一条是否仍只发生在 preload
 
-## 最低测试
+## 测试和现有设施
 
-- bytecode tests
+这层默认保持并扩展现有设施：
+
+- bytecode 相关测试
+- `cinderx/RuntimeTests/hir_tests`
+- `cinderx/TestScripts/update_hir_expected.py`
+
+最低测试要求：
+
+- bytecode 正例和负例
 - builder/HIR 文本测试
-- preload 正例/负例测试
-- adaptive/specialized opcode 定向测试
+- preload 正例和负例
+- adaptive / specialized opcode 定向测试
 - 异常边和控制流测试
+
+## 额外注意
+
+Stage 1 是后续各层的语义入口。如果这里把事实来源写错，后面 HIR、LIR、codegen 再严都只能在错误前提上继续推理。

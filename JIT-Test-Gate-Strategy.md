@@ -1,37 +1,50 @@
 # JIT Test Gate Strategy
 
-这页给出一份面向 `ARM + CPython 3.14 + cinderx` 的可执行测试门禁方案。目标不是用形式化方法证明 JIT 永远正确，而是在工程上尽量把正确性风险压到最低，并让性能回归可见、可控。
+这页只定义一个范围：`ARM + CPython 3.14 + cinderx` 下，`PR / nightly / weekly` 各自跑什么，怎么把正确性和性能风险分层拦住。
 
-## 基本关系
+它和 [JIT Correctness Validation Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Validation-Strategy) 的分工是：
 
-先固定四个维度：
+- 这页讲门禁节奏和执行组合
+- Validation 页面讲各阶段改动本身要证明什么
+
+## 四个维度
 
 - 三个测试集
-  - `Lib/test`：真实 CPython 语义和真实运行形态
-  - `test_cinderx`：cinderx 自身功能、JIT 机制、专项回归
-  - `RuntimeTests`：HIR/LIR/codegen/backend/deopt/frame/refcount/verifier
+  - `Lib/test`
+    - 真实 CPython 语义和真实运行形态
+  - `test_cinderx`
+    - cinderx 自身功能、JIT 机制、专项回归
+  - `RuntimeTests`
+    - HIR/LIR/codegen/backend/deopt/frame 等 JIT 内核测试
 - 三种运行模式
-  - `no-jit`：基线
-  - `jit-all`：冷路径，首次调用尽快编译
-  - `adaptive-aware`：先让解释器热身/自适应，再进入 JIT
+  - `no-jit`
+  - `jit-all`
+  - `adaptive-aware`
 - 两种构建模式
-  - `release/opt`：真实交付行为和性能
-  - `debug/dbg`：assert、verifier、内部不变量
+  - `release/opt`
+  - `debug/dbg`
 - 三种测量模式
-  - `normal`：正常跑测试
-  - `telemetry`：采 JIT 覆盖和健康信息
-  - `perf`：专门测性能，不混入会扰动性能的 telemetry
+  - `normal`
+  - `telemetry`
+  - `perf`
 
-四者之间的关系是：
+## 关系
 
-- `Lib/test` 重点区分运行模式，因为它最适合验证 `CPython 3.14` 的真实执行路径，尤其是 adaptive interpreter 和 JIT 的联动。
-- `RuntimeTests` 重点区分构建模式，因为它最适合在 `debug` 下尽早炸出 assert/verifier 问题。
-- `test_cinderx` 介于两者之间，重点是功能覆盖和专项机制验证；特定 JIT 行为通常由测试自身控制，不需要机械地把整套测试按三种运行模式三倍展开。
-- 只要任务实际启用了 JIT，就默认开 `telemetry`；性能任务单独走 `perf`，不要和 telemetry 混跑。
+- 运行模式主要作用在 `Lib/test`
+  - `Lib/test` 是验证 `CPython 3.14` 自适应解释器、specialization 和 JIT 联动的主场
+- 构建模式主要作用在 `RuntimeTests` 和 `test_cinderx`
+  - `debug` 用来尽早炸 `assert / verifier`
+  - `release` 用来验证真实交付行为
+- `telemetry` 只给启用了 JIT 的正确性任务
+  - 第一阶段至少看两类信息：
+    - 实际编译了多少函数、哪些函数被编译
+    - deopt 的数量和原因
+- `perf` 单独给性能任务
+  - 不和 telemetry 混跑
 
 ## PR
 
-PR 是主正确性门禁，默认较重：
+PR 是主正确性门禁。
 
 - `Lib/test`
   - `release + no-jit + normal`
@@ -40,49 +53,49 @@ PR 是主正确性门禁，默认较重：
 - `test_cinderx`
   - `release + normal`
   - `debug + normal`
+  - 需要特殊 JIT 行为的用例，由测试自身控制
 - `RuntimeTests`
   - `release + normal`
   - `debug + normal`
 - 核心性能回归
   - `release + perf`
-  - 只放一小组高信号 benchmark / workload，主要拦明显性能倒退
 
-PR 的策略是：
+PR 的目标是：
 
-- 用 `Lib/test` 守住 `no-jit / jit-all / adaptive-aware` 三条主执行链
-- 用 `RuntimeTests` 守住 JIT 内核和 `debug` 下的 assert/verifier
-- 用 `test_cinderx` 守住 cinderx 自身功能和专项机制
-- 用核心性能回归守住明显性能倒退
+- 守住 `Lib/test` 的三条主执行链
+- 守住 `RuntimeTests` 在 `debug` 下的 assert / verifier
+- 守住 `test_cinderx` 的专项机制回归
+- 守住明显性能倒退
 
 ## Nightly
 
-Nightly 不再重复 PR 的全部组合，只补 PR 覆盖不到、但高价值的风险：
+Nightly 专门补 PR 没覆盖到、但高价值的风险。
 
 - `Lib/test`
   - `ASAN + jit-all + telemetry`
   - `ASAN + adaptive-aware + telemetry`
-  - 跑高价值子集，不追求全集
+  - 只跑高价值子集
 - `test_cinderx`
   - `ASAN + telemetry`
 - `RuntimeTests`
   - `ASAN + normal`
 - 多线程编译专项
-  - `release + jit-all + telemetry`
+  - 保持并扩展 `cinderx/TestScripts/test_multithreaded_compile.sh`
 - repeat / stress
   - 对 nightly 稳定性套件做 `2-3` 轮
 - 更完整的性能回归
   - `release + perf`
 
-Nightly 的职责是：
+Nightly 重点抓：
 
-- 抓 UAF / 越界 / 低频 crash
-- 抓多线程编译和长生命周期状态问题
-- 用 telemetry 防“测试绿了但几乎没走到 JIT”
-- 补更完整的性能回归
+- UAF / 越界 / 低频 crash
+- 多线程编译和长生命周期状态问题
+- JIT coverage 假象
+- 更完整的性能回退
 
 ## Weekly
 
-Weekly 先收缩，只做当前最现实的增强项：
+Weekly 先收缩，只做当前最现实的增强项。
 
 - 代表性稳定性套件长跑
   - `release + jit-all + telemetry`
@@ -95,62 +108,56 @@ Weekly 先收缩，只做当前最现实的增强项：
 - `TSAN`
   - 后续实现
 
-Weekly 现阶段的职责主要是：
+## 隔离和执行规则
 
-- 用更高强度 repeat / stress 放大低概率稳定性问题
-- 观察性能趋势和抖动
-- 为后续接入 `UBSAN / TSAN` 预留节奏
+`Lib/test` 默认必须带：
 
-## 隔离与执行规则
-
-`Lib/test` 默认必须走 worker / process isolation，配合 respawn 和 replay。不要把“单个长生命周期进程直跑整套”当默认门禁方式。
-
-`TestScripts` 主要承担编排职责：
-
-- isolation
+- worker / process isolation
 - respawn
 - replay
-- multithreaded compile
-- stress orchestration
 
-这层主要防：
+不要把单个长生命周期进程直跑整套 `Lib/test` 当默认门禁。
 
-- 跨测试污染
-- 长生命周期状态泄漏
-- 不隔离就 crash 的问题
+这里默认延续并扩展现有设施，而不是从零新建：
 
-## Telemetry 的执行口径
+- `cinderx/TestScripts/test_multithreaded_compile.sh`
+- `cinderx/TestScripts/jitlist_bisect.py`
 
-当前先把 telemetry 收敛到两类最有价值的信息：
+## Telemetry 口径
 
-- JIT 实际编译了多少函数、哪些函数被编译
-- deopt 的数量和原因
+第一阶段 telemetry 只做 coverage / health 证据，不直接做性能门禁。
 
-第一阶段不要把 telemetry 直接做成硬失败门禁，而是先把它当成 coverage / health 证据：
+默认至少看：
 
-- 防“测试全绿但几乎没触发 JIT”
-- 防“JIT 触发了，但大量路径靠 deopt / fallback 扛过去”
+- 实际编译函数数
+- 被编译函数名
+- deopt 数量
+- deopt 原因
 
-等数据稳定后，再考虑把少量稳定指标升级成 hard gate。
+它主要防两类假象：
 
-## 每个优化的附加要求
+- 测试绿了，但几乎没走到 JIT
+- JIT 触发了，但大量路径靠 deopt / fallback 扛过去
 
-每个优化在进入这套门禁前，至少要满足：
+## 每个优化的最低要求
 
-- 有正例测试
-- 有负例测试，证明前提不满足时不会误触发
-- 有 verifier / assert，尽量让错误在 pass/backend 结束时立刻炸
+进入这套门禁前，每个优化至少要补：
 
-## 一句话执行版
+- 正例测试
+- 负例测试
+- verifier / assert
 
-PR 用 `Lib/test + test_cinderx + RuntimeTests` 守住主正确性，其中 `Lib/test` 跑 `no-jit / jit-all / adaptive-aware`，`RuntimeTests` 和 `test_cinderx` 覆盖 `release / debug`；nightly 专门补 `ASAN + 多线程编译 + repeat/stress + 更完整性能回归`；weekly 先做长跑稳定性和性能趋势，`UBSAN / TSAN` 后续实现。
+如果是跨层优化，例如 inliner，还要额外说明：
 
-## Related Pages
+- 这一层建立的前提，下一层怎么继续保持
+- deopt / frame / metadata 的 chain-of-custody 是否完整
+
+## 相关页面
 
 - [JIT Correctness Validation Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Validation-Strategy)
 - [Stage 1 - Bytecode Builder and Preload](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-1-Bytecode-Builder-Preload)
 - [Stage 2 - HIR](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-2-HIR)
 - [Stage 3 - LIR and Regalloc](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-3-LIR-and-Regalloc)
 - [Stage 4 - Codegen and Runtime Helpers](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-4-Codegen-and-Runtime-Helpers)
-- [Stage 5 - Deopt Frame and Refcount](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-5-Deopt-Frame-and-Refcount)
+- [Stage 5 - Deopt Frame and Runtime Reference Consistency](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-5-Deopt-Frame-and-Refcount)
 - [Stage 6 - End-to-End Python Semantics](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-6-End-to-End-Python-Semantics)
