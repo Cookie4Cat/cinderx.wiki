@@ -71,3 +71,7 @@
 4. `meteor_contest` 的容器 fast path
 5. 数值 benchmark 的 subtract fast path
 6. ARM benchmark tooling 和 playbook
+
+## JIT Testing
+
+- [JIT Test Gate Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Test-Gate-Strategy)
