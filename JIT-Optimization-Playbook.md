@@ -181,7 +181,44 @@
 10. 跑主 benchmark + 1 到 3 个 guardrail
 11. 不值就撤，值了再整理分支 / commit / wiki
 
-## 10. 一个简单的总原则
+## 10. Benchmark Tooling
+
+这一轮优化里，还沉淀了两类很实用的 ARM benchmark 工具：
+
+- `build/arm/remote_pyperf_runner.py`
+- `build/arm/local_arm_bench.py`
+
+它们的定位更适合视为“本地开发辅助脚本”，而不是 CinderX 核心代码的一部分。
+
+### 这两个脚本分别负责什么
+
+`remote_pyperf_runner.py` 主要负责：
+
+- 在远端 ARM 机器上重建 candidate wheel
+- 把 wheel 装进 `pyperformance` compat venv
+- 运行真实 `pyperformance` worker
+- 做 `same-loops`、warmup、bootstrap 注入这类正式 benchmark 配置
+
+`local_arm_bench.py` 主要负责：
+
+- 在本地组织 benchmark 参数
+- 上传本地准备好的依赖或脚本
+- 触发远端 benchmark
+- 适合作为“开发机 -> ARM 验证机”的轻量入口
+
+### 它们应该怎么管理
+
+当前这两个脚本更像“实战中有用的 bench tooling”，不是稳定 API。
+
+所以更推荐的做法是：
+
+- 代码先保留，方便后续继续做 ARM A/B
+- 文档里说明用途即可，不需要像核心优化逻辑那样详细维护
+- 如果后续要清理工作树，可以把它们单独挪到一个 bench-tooling 分支，或者整理后正式纳入仓库
+
+需要注意的是：这两个脚本目前还是本地开发辅助文件，并不在所有 GitHub 分支上都存在，所以这页不直接给它们放仓库链接，避免出现打不开的引用。
+
+## 11. 一个简单的总原则
 
 如果把这轮经验压缩成一句话，就是：
 

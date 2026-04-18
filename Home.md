@@ -9,7 +9,7 @@
 
 - [JIT Optimization Playbook](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Playbook)
 
-这页总结了这一轮优化里沉淀下来的流程、判断标准、常见成功模式和常见误区。
+这页总结了这一轮优化里沉淀下来的流程、判断标准、常见成功模式、常见误区，以及 ARM benchmark tooling 的定位。
 
 ## 分支说明
 
