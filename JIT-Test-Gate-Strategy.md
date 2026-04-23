@@ -57,6 +57,7 @@ PR 是主正确性门禁。
 - `RuntimeTests`
   - `release + normal`
   - `debug + normal`
+  - `DT覆盖率：增量80%  全量70%`
 - 核心性能回归
   - `release + perf`
 
