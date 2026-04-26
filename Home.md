@@ -92,3 +92,7 @@
 ## 实验归档
 
 - [CPython 3.14 + CinderX JIT 实验归档](https://github.com/Cookie4Cat/cinderx/wiki/JIT-CPython-314-Experiment-Archive)
+
+## 官方优化研究文档
+
+- [CPython 3.14 + CinderX 官方优化研究文档](https://github.com/Cookie4Cat/cinderx/tree/codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study)

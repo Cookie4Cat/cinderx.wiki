@@ -156,3 +156,11 @@ ARM64 结果：
 4. `STORE_SUBSCR_LIST_INT`：negative result。
 5. `type-info coverage audit`：继续找下一批 gap。
 6. ARM64 `load_addr / bl(imm)`：backend/codegen 方向的后续基础。
+
+## 官方优化研究文档
+
+长版官方 2/3/4 月优化 commit study 没有放在 wiki 全文里，而是保存到了 repo 分支：
+
+- [codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study](https://github.com/Cookie4Cat/cinderx/tree/codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study)
+
+这套文档包含 30 个 Markdown 文件，保留了 commit deep review、layer 横向总结和 benchmark 总结。
