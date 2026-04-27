@@ -14,6 +14,7 @@
 
 | 分支 | 内容 | 状态 | 备注 |
 | --- | --- | --- | --- |
+| [`codex/opt-store-attr-instance-value-3144-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-store-attr-instance-value-3144-20260427) | `STORE_ATTR_INSTANCE_VALUE` fast path | positive | [记录页](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)，ARM64 selected geomean 约 `1.12x faster` |
 | [`codex/load-global-module-builtin-314-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/load-global-module-builtin-314-20260426) | `LOAD_GLOBAL_MODULE / LOAD_GLOBAL_BUILTIN` guard policy | positive | 当前最值得继续推进的优化 |
 | [`codex/opt-for-iter-list-tuple-314-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-for-iter-list-tuple-314-20260427) | `FOR_ITER_LIST / FOR_ITER_TUPLE` fast path | micro positive | pyperformance selected neutral |
 | [`codex/opt-call-py-exact-args-314-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-call-py-exact-args-314-20260427) | `CALL_PY_EXACT_ARGS` specialized call path | sample / weak positive | 更适合作为流程样例 |
@@ -29,6 +30,35 @@
 | --- | --- |
 | [`codex/call-py-exact-args-cpython3143-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/call-py-exact-args-cpython3143-20260426) | `CALL_PY_EXACT_ARGS`、`FOR_ITER_LIST/TUPLE`、`STORE_SUBSCR_LIST_INT` negative doc 的合并实验快照 |
 | [`codex/arm64-longrun-opt-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/arm64-longrun-opt-20260426) | ARM64 longrun 混合实验，包括 backend cleanup 和 rebound global guard |
+
+## STORE_ATTR_INSTANCE_VALUE
+
+分支：[`codex/opt-store-attr-instance-value-3144-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-store-attr-instance-value-3144-20260427)
+
+核心思路：
+
+- 保留 CPython 3.14 的 `STORE_ATTR_INSTANCE_VALUE` specialized opcode。
+- 从 inline cache 读取 `type_version + inline-value byte offset`。
+- 在 HIR builder 里 lowering 到 `JITRT_StoreAttrInstanceValue` 窄 helper。
+- helper 命中 exact inline-values layout 时直接覆盖 slot；否则 fallback 到 `PyObject_SetAttr`。
+
+ARM64 结果：
+
+| case | base | opt | 结果 |
+| --- | ---: | ---: | --- |
+| micro `store_attr_instance_value` | 1.06 ms | 691 us | 1.54x faster |
+| `chaos` | 223 ms | 210 ms | 1.06x faster |
+| `deltablue` | 15.3 ms | 13.7 ms | 1.12x faster |
+| `nbody` | 305 ms | 288 ms | 1.06x faster |
+| `richards` | 168 ms | 139 ms | 1.21x faster |
+| `richards_super` | 204 ms | 162 ms | 1.26x faster |
+| selected geomean | ref | opt | 1.12x faster |
+
+结论：这是强 positive。它说明 CPython 3.14 inline cache 里的 layout 信息可以直接作为 CinderX lowering 的输入；当前版本还是 helper call，后续可继续下沉到 direct HIR/LIR memory store。
+
+相关页面：
+
+- [JIT-STORE_ATTR_INSTANCE_VALUE](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)
 
 ## 1. LOAD_GLOBAL_MODULE / LOAD_GLOBAL_BUILTIN
 
@@ -164,3 +194,4 @@ ARM64 结果：
 - [codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study](https://github.com/Cookie4Cat/cinderx/tree/codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study)
 
 这套文档包含 30 个 Markdown 文件，保留了 commit deep review、layer 横向总结和 benchmark 总结。
+

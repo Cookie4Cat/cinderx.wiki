@@ -13,6 +13,11 @@
 
 ## 分支说明
 
+### [codex/opt-store-attr-instance-value-3144-20260427](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-store-attr-instance-value-3144-20260427)
+对应优化记录：[JIT: STORE_ATTR_INSTANCE_VALUE](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)
+
+单独保存 `STORE_ATTR_INSTANCE_VALUE` 优化：消费 CPython 3.14 inline cache 里的 `type_version + offset`，把 hot instance attribute store 从 `StoreAttrCached` helper cache lookup 降成窄 runtime helper fast path。ARM64 selected pyperformance geomean 约 `1.12x faster`，`richards` / `richards_super` 收益最明显。
+
 ### [codex/runtime-tests-cmake](https://github.com/Cookie4Cat/cinderx/tree/codex/runtime-tests-cmake)
 补齐 `GCC 14.2 + CMake` 环境下 `RuntimeTests` 的构建与运行链路，用于后续 JIT / HIR / runtime helper 的 focused correctness 验证。
 
@@ -47,6 +52,9 @@
 单独整理 ARM benchmark 辅助脚本，包含真实 `pyperformance` worker 路径和本地到远端的 bench orchestration 工具，方便后续独立维护和清理主工作树。
 
 ## JIT 优化记录
+
+### [JIT: STORE_ATTR_INSTANCE_VALUE](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)
+消费 CPython 3.14 `STORE_ATTR_INSTANCE_VALUE` 的 `type_version + inline-value offset`，跳过 CinderX generic attr-cache lookup；`richards`、`richards_super`、`deltablue` 等 store-heavy workload 有稳定收益。
 
 ### [利用 CPython 3.14 的 `LOAD_ATTR_INSTANCE_VALUE` / `STORE_ATTR_INSTANCE_VALUE`](https://github.com/Cookie4Cat/cinderx/wiki/JIT-LOAD_ATTR_INSTANCE_VALUE)
 把 `CPython 3.14` 已经特化出来的实例字段访问真正保留下来，并在 HIR lowering 时接到专门 helper。
@@ -96,3 +104,4 @@
 ## 官方优化研究文档
 
 - [CPython 3.14 + CinderX 官方优化研究文档](https://github.com/Cookie4Cat/cinderx/tree/codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study)
+
