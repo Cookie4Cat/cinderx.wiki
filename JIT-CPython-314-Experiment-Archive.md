@@ -14,6 +14,7 @@
 
 | 分支 | 内容 | 状态 | 备注 |
 | --- | --- | --- | --- |
+| [`codex/store-attr-load-method-no-dict-20260505`](https://github.com/Cookie4Cat/cinderx/tree/codex/store-attr-load-method-no-dict-20260505) | `STORE_ATTR_INSTANCE_VALUE` + `LOAD_ATTR_METHOD_NO_DICT` 当前 active worktree 归档 | positive / candidate | 保留 Mac/openEuler active worktree 中两个已确认优化；已移除未达预期的 cross-BB box/unbox 实验 |
 | [`codex/opt-store-attr-instance-value-3144-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-store-attr-instance-value-3144-20260427) | `STORE_ATTR_INSTANCE_VALUE` fast path | positive | [记录页](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)，ARM64 selected geomean 约 `1.12x faster` |
 | [`codex/load-global-module-builtin-314-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/load-global-module-builtin-314-20260426) | `LOAD_GLOBAL_MODULE / LOAD_GLOBAL_BUILTIN` guard policy | positive | 当前最值得继续推进的优化 |
 | [`codex/opt-for-iter-list-tuple-314-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-for-iter-list-tuple-314-20260427) | `FOR_ITER_LIST / FOR_ITER_TUPLE` fast path | micro positive | pyperformance selected neutral |
@@ -30,6 +31,54 @@
 | --- | --- |
 | [`codex/call-py-exact-args-cpython3143-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/call-py-exact-args-cpython3143-20260426) | `CALL_PY_EXACT_ARGS`、`FOR_ITER_LIST/TUPLE`、`STORE_SUBSCR_LIST_INT` negative doc 的合并实验快照 |
 | [`codex/arm64-longrun-opt-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/arm64-longrun-opt-20260426) | ARM64 longrun 混合实验，包括 backend cleanup 和 rebound global guard |
+
+## 0. 当前 active worktree 归档：STORE_ATTR_INSTANCE_VALUE + LOAD_ATTR_METHOD_NO_DICT
+
+分支：[`codex/store-attr-load-method-no-dict-20260505`](https://github.com/Cookie4Cat/cinderx/tree/codex/store-attr-load-method-no-dict-20260505)
+
+基线：`1d8a9974`
+
+包含内容：
+
+- 保留并归档本轮 Mac/openEuler active worktree 中两个已确认优化：
+  - `STORE_ATTR_INSTANCE_VALUE`
+  - `LOAD_ATTR_METHOD_NO_DICT`
+- 不包含未达预期的 cross-BB `PrimitiveBox(Phi(...)) -> Phi(unboxed)` 实验；该实验来自 Claude 改动，已从 active worktree 移除。
+- 不包含后续探索中未进入候选状态的 CALL family 改动。
+
+`STORE_ATTR_INSTANCE_VALUE` 当前本地复现记录：
+
+- commit：`1e2d8d899a753e418b5782977b637cc487d6f475`
+- correctness：focused test OK，完整 `test_cinderx.test_jit_specialization` OK。
+- microbench：baseline `17.6 us`，patched `11.3 us`，约 `1.56x faster`。
+- selected pyperformance：`richards 1.118x`，`richards_super 1.099x`。
+- local script：`perf/scripts/bench-store-attr-instance-value.py`
+
+`LOAD_ATTR_METHOD_NO_DICT` 核心思路：
+
+- 保留 CPython 3.14 的 `LOAD_ATTR_METHOD_NO_DICT` specialized opcode。
+- 从 `_PyLoadMethodCache` 消费 `type_version` 和 descriptor 指针。
+- HIR builder 在该 opcode 命中时调用 `JITRT_LoadAttrMethodNoDict`。
+- helper 只在 exact type version 命中、类型没有实例 `__dict__`、descriptor 是 method descriptor 时返回 `{descr, self}`；否则回退到原有 `JITRT_GetMethod` 语义。
+
+`LOAD_ATTR_METHOD_NO_DICT` 本地结果：
+
+| case | 结果 |
+| --- | --- |
+| focused correctness | OK |
+| 完整 `test_cinderx.test_jit_specialization` | 20 tests OK |
+| `sqlglot_v2_parse` rigorous selected | 约 `1.03x faster`，`517 us -> 500 us` |
+| `sqlglot_v2_transpile` rigorous selected | 约 `1.02x faster`，`632 us -> 622 us` |
+| `regex_compile` selected | not significant |
+| selected geomean | 约 `1.02x faster` |
+| 19-target fast A/B | geomean 约 `1.02x faster`，未观察到目标集整体回退 |
+
+工程结论：
+
+- `STORE_ATTR_INSTANCE_VALUE` 仍是 strong positive。
+- `LOAD_ATTR_METHOD_NO_DICT` 是 candidate：收益不如 `STORE_ATTR_INSTANCE_VALUE` 大，但在 `sqlglot_v2_parse/transpile` 上有可复现正信号，且完整目标 fast A/B 没有整体回退。
+- 直接 HIR v2 形态曾尝试但出现 slowdown，当前归档保留 helper v1 形态。
+- 下一步应在 Kunpeng 上复测该组合分支，再决定是否拆成独立 upstreamable patch。
 
 ## STORE_ATTR_INSTANCE_VALUE
 
@@ -194,4 +243,3 @@ ARM64 结果：
 - [codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study](https://github.com/Cookie4Cat/cinderx/tree/codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study)
 
 这套文档包含 30 个 Markdown 文件，保留了 commit deep review、layer 横向总结和 benchmark 总结。
-
