@@ -22,13 +22,13 @@
 
 ## 1. 先把 benchmark 分成两类
 
-### A. 单次调用内部循环很重
+### A. 调用次数少 / 内部循环很重
 
-典型例子：`nbody`。
+典型例子：`nbody`、`raytrace`、`fannkuch`、`spectral_norm`、`scimark`、`float`、`nqueens`。
 
 `nbody` 的热点在 `advance(dt, iterations)`。默认参数下，`advance()` 一次调用内部跑 `iterations=20000`，但 CinderX 的自动 JIT 是按 Python 函数调用次数触发，不看函数内部 loop 次数。
 
-这类 benchmark 不能直接用默认 `cinderx.jit.auto()` 的 `compile_after=1000` 来判断 JIT 性能。否则热点函数可能在测量窗口里一直没有被编译，结果接近“没开 JIT”。
+`nbody` 是最明显的例子，但不是唯一需要特殊处理的例子。凡是热点函数调用次数少、单次调用内部做大量循环或数值计算的 benchmark，都不能直接用默认 `cinderx.jit.auto()` 的 `compile_after=1000` 来判断 JIT 性能。否则热点函数可能在测量窗口里一直没有被编译，结果接近“没开 JIT”。
 
 推荐跑法：
 
@@ -119,13 +119,13 @@ CINDERX_SUPPRESS_FUNCS
 - `sys.argv` 中有 `run_benchmark.py` 或 `/benchmarks/bm_`
 - 同时有 `--worker` 或 `--worker-*`
 
-## 4. `nbody` 的固定验证模板
+## 4. 低调用 / 长循环 benchmark 的固定验证模板
 
 推荐命令形态：
 
 ```bash
 python perf/scripts/run-cinderx-pyperformance-suppress.py \
-  --benchmarks nbody \
+  --benchmarks nbody,raytrace,fannkuch,spectral_norm,scimark,float,nqueens \
   --mode rigorous \
   --compile-after 10 \
   --warmups 11 \
@@ -140,11 +140,20 @@ probe 里应该能看到：
 - `compile_after == 10`
 - `frame_evaluator == true`
 - `_cinderx` 指向待测源码对应的 `_cinderx.so`
-- `compiled` 列表里有：
+- `compiled` 列表里有对应 benchmark 的热点函数。以 `nbody` 为例，应该包含：
   - `advance`
   - `report_energy`
   - `offset_momentum`
   - `bench_nbody`
+
+对其它同类 benchmark，也要用同样方法确认热点函数自然 compiled，例如：
+
+- `raytrace`: vector / point / scene 相关热点方法
+- `fannkuch`: `fannkuch`
+- `spectral_norm`: 主计算函数和 inner loop helper
+- `scimark`: `Random.nextDouble`、`Random.initialize` 以及对应 kernel 函数
+- `float`: 数值循环热点
+- `nqueens`: 搜索 / board state 相关热点
 
 HIR 还要单独确认 specialized opcode 真的被 CinderX lowering 了。以 `BINARY_OP_SUBSCR_LIST_INT` 为例，应该看：
 
@@ -196,15 +205,15 @@ python perf/scripts/run-cinderx-pyperformance-suppress.py \
 
 | benchmark 类型 | 例子 | 推荐阈值 | 推荐 warmup | 判断重点 |
 | --- | --- | ---: | ---: | --- |
-| 单次调用内部循环重 | `nbody` | `10` | `11` | 热点函数是否在测量前自然 compiled |
+| 调用次数少 / 内部循环重 | `nbody`, `raytrace`, `fannkuch`, `spectral_norm`, `scimark`, `float`, `nqueens` | `10` | `11` | 热点函数是否在测量前自然 compiled |
 | 调用 / 方法分发密集 | `richards`, `richards_super` | `1000` | pyperformance 默认或固定实验值 | 默认策略是否自然 compiled |
 | focused HIR 诊断 | 自写小函数 / 单 benchmark 函数 | 可低阈值或临时 force compile | 不作为正式跑分 | 只看 HIR 形态 |
 
 ## 8. 推荐结论写法
 
-对于 `nbody`：
+对于低调用 / 长循环 benchmark：
 
-> `nbody` 是单次函数调用内部循环很重的 benchmark。由于 CinderX JIT 按函数调用次数触发，默认 `compile_after=1000` 不适合评估该用例的 JIT 优化。正式跑分使用 `compile_after=10` 和 `pyperformance --warmups=11`，并通过 probe 确认 `advance/report_energy/bench_nbody` 在 worker 中自然 compiled，通过 HIR 确认目标 specialized opcode 被 lowering。
+> `nbody`、`raytrace`、`fannkuch`、`spectral_norm`、`scimark`、`float`、`nqueens` 这类 benchmark 可能存在热点函数调用次数少、单次调用内部循环很重的问题。由于 CinderX JIT 按函数调用次数触发，默认 `compile_after=1000` 可能不足以评估这些用例的 JIT 优化。正式跑分使用 `compile_after=10` 和 `pyperformance --warmups=11`，并通过 probe 确认目标热点函数在 worker 中自然 compiled，通过 HIR 确认目标 specialized opcode 被 lowering。
 
 对于 `richards`：
 
