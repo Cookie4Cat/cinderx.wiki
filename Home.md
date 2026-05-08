@@ -8,6 +8,7 @@
 ## 优化方法论
 
 - [JIT Optimization Playbook](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Playbook)
+- [Pyperformance + CinderX JIT 跑法](https://github.com/Cookie4Cat/cinderx/wiki/Pyperformance-CinderX-JIT-Runbook)
 - [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
 
 这页总结了这一轮优化里沉淀下来的流程、判断标准、常见成功模式、常见误区，以及 ARM benchmark tooling 的定位。
