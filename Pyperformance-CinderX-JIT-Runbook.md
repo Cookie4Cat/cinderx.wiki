@@ -2,6 +2,24 @@
 
 这页记录如何用 `pyperformance` 评估 CinderX JIT 优化。核心原则是：先确认 benchmark 的调用形态，再选择 JIT 阈值和 warmup；最后必须用 probe / HIR 证明热点函数确实进入了 CinderX JIT。
 
+## 0. 这页能解决什么
+
+这页是跑法 runbook，不是完整环境搭建文档。只看这页，应该足够回答下面这些问题：
+
+- 某个 pyperformance benchmark 应该用默认 JIT 阈值，还是低阈值。
+- `compile_after` 和 `warmups` 应该怎么配。
+- 如何判断一次结果是不是真的触发了 CinderX JIT。
+- 什么时候可以把结果写进优化结论。
+
+但从零复现实验还需要已有的本地 benchmark 框架，包括：
+
+- 能构建 base/head 两份 CinderX。
+- 能在 Docker / ARM 环境里运行同一套 Python 和 pyperformance。
+- 有负责注入 `sitecustomize.py` 的 runner，例如 `perf/scripts/run-cinderx-pyperformance.py` 或 `perf/scripts/run-cinderx-pyperformance-suppress.py`。
+- runner 已经把 `PYTHONPATH`、`PYTHONNOUSERSITE`、`LD_LIBRARY_PATH` 和 `CINDERX_COMPILE_AFTER` 传进 pyperf worker。
+
+如果这些脚本不存在，先不要直接手写 `pyperformance run` 得出结论；应该先补 runner 和 probe，否则很容易跑出“看起来正常、实际没有加载 `_cinderx.so`”的结果。
+
 ## 1. 先把 benchmark 分成两类
 
 ### A. 单次调用内部循环很重
