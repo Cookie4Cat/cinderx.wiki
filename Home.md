@@ -8,6 +8,7 @@
 ## 优化方法论
 
 - [JIT Optimization Playbook](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Playbook)
+- [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
 
 这页总结了这一轮优化里沉淀下来的流程、判断标准、常见成功模式、常见误区，以及 ARM benchmark tooling 的定位。
 
@@ -52,6 +53,9 @@
 单独整理 ARM benchmark 辅助脚本，包含真实 `pyperformance` worker 路径和本地到远端的 bench orchestration 工具，方便后续独立维护和清理主工作树。
 
 ## JIT 优化记录
+
+### [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
+记录 PR72 中 `TO_BOOL_BOOL` false-positive speedup 的完整复盘：错误 guard 形态如何把 truthy 非 bool 对象误判成 false、为什么 `go` 会接近 `2x faster`、以及后续 JIT 性能验证必须补上的 correctness checklist。
 
 ### [JIT: STORE_ATTR_INSTANCE_VALUE](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)
 消费 CPython 3.14 `STORE_ATTR_INSTANCE_VALUE` 的 `type_version + inline-value offset`，跳过 CinderX generic attr-cache lookup；`richards`、`richards_super`、`deltablue` 等 store-heavy workload 有稳定收益。
@@ -104,4 +108,3 @@
 ## 官方优化研究文档
 
 - [CPython 3.14 + CinderX 官方优化研究文档](https://github.com/Cookie4Cat/cinderx/tree/codex/official-cinderx-314-optimization-study-20260427/docs/cinderx-314-optimization-study)
-
