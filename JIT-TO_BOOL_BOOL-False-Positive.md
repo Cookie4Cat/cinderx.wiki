@@ -224,3 +224,7 @@ f(object())  # miss, truthy object
 PR72 的 `go` 加速是一个典型 false-positive：错误的 `TO_BOOL_BOOL` lowering 让 truthy 非 bool 对象变成 false，减少了搜索路径和模拟次数，因此 benchmark 变快。
 
 这次反例的核心经验是：JIT 优化必须先证明语义不变，再看性能。只要 result、路径计数或关键 side effect 发生变化，性能数字就不能作为优化收益。
+
+后续已基于这个结论重新实现安全版本：
+
+- [TO_BOOL 分支融合优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL-Branch-Fusion)

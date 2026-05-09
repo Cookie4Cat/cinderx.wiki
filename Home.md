@@ -10,6 +10,7 @@
 - [JIT Optimization Playbook](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Playbook)
 - [Pyperformance + CinderX JIT 跑法](https://github.com/Cookie4Cat/cinderx/wiki/Pyperformance-CinderX-JIT-Runbook)
 - [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
+- [TO_BOOL 分支融合优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL-Branch-Fusion)
 
 这页总结了这一轮优化里沉淀下来的流程、判断标准、常见成功模式、常见误区，以及 ARM benchmark tooling 的定位。
 
@@ -53,10 +54,18 @@
 
 单独整理 ARM benchmark 辅助脚本，包含真实 `pyperformance` worker 路径和本地到远端的 bench orchestration 工具，方便后续独立维护和清理主工作树。
 
+### [guo/to-bool-branch-fusion](https://github.com/Cookie4Cat/cinderx/tree/guo/to-bool-branch-fusion)
+对应优化记录：[TO_BOOL 分支融合优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL-Branch-Fusion)
+
+重新实现安全的 `TO_BOOL_BOOL/INT/LIST/STR` 消费，把 `TO_BOOL_* + POP_JUMP_IF_*` 融合成直接条件分支；摘除 `TO_BOOL_ALWAYS_TRUE`，不保留 `TO_BOOL_NONE`。rigorous 小集合里 `deltablue` 约 `5.2%` faster，`chaos` 约 `4.4%` faster，`sqlglot_v2_parse` 约 `2.6%` faster，没有最终候选里稳定超过 `3%` 的回退。
+
 ## JIT 优化记录
 
 ### [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
 记录 PR72 中 `TO_BOOL_BOOL` false-positive speedup 的完整复盘：错误 guard 形态如何把 truthy 非 bool 对象误判成 false、为什么 `go` 会接近 `2x faster`、以及后续 JIT 性能验证必须补上的 correctness checklist。
+
+### [TO_BOOL 分支融合优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL-Branch-Fusion)
+记录 PR72 反面案例之后重新实现的安全优化：把 `TO_BOOL_*` 当成 profile hint，命中时走窄 fast path，miss 时回到 generic `IsTruthy`，再通过 HIR/LIR 分支融合消掉中间 bool materialization。
 
 ### [JIT: STORE_ATTR_INSTANCE_VALUE](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)
 消费 CPython 3.14 `STORE_ATTR_INSTANCE_VALUE` 的 `type_version + inline-value offset`，跳过 CinderX generic attr-cache lookup；`richards`、`richards_super`、`deltablue` 等 store-heavy workload 有稳定收益。

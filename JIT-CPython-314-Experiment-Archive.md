@@ -15,6 +15,7 @@
 | 分支 | 内容 | 状态 | 备注 |
 | --- | --- | --- | --- |
 | [`codex/store-attr-load-method-no-dict-20260505`](https://github.com/Cookie4Cat/cinderx/tree/codex/store-attr-load-method-no-dict-20260505) | `STORE_ATTR_INSTANCE_VALUE` + `LOAD_ATTR_METHOD_NO_DICT` 当前 active worktree 归档 | positive / candidate | 保留 Mac/openEuler active worktree 中两个已确认优化；已移除未达预期的 cross-BB box/unbox 实验 |
+| [`guo/to-bool-branch-fusion`](https://github.com/Cookie4Cat/cinderx/tree/guo/to-bool-branch-fusion) | `TO_BOOL_BOOL/INT/LIST/STR` 分支融合 | positive / candidate | [记录页](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL-Branch-Fusion)，摘除 `TO_BOOL_ALWAYS_TRUE`；`deltablue`/`chaos`/`sqlglot_v2_parse` 有可见收益 |
 | [`codex/opt-store-attr-instance-value-3144-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-store-attr-instance-value-3144-20260427) | `STORE_ATTR_INSTANCE_VALUE` fast path | positive | [记录页](https://github.com/Cookie4Cat/cinderx/wiki/JIT-STORE_ATTR_INSTANCE_VALUE)，ARM64 selected geomean 约 `1.12x faster` |
 | [`codex/load-global-module-builtin-314-20260426`](https://github.com/Cookie4Cat/cinderx/tree/codex/load-global-module-builtin-314-20260426) | `LOAD_GLOBAL_MODULE / LOAD_GLOBAL_BUILTIN` guard policy | positive | 当前最值得继续推进的优化 |
 | [`codex/opt-for-iter-list-tuple-314-20260427`](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-for-iter-list-tuple-314-20260427) | `FOR_ITER_LIST / FOR_ITER_TUPLE` fast path | micro positive | pyperformance selected neutral |
