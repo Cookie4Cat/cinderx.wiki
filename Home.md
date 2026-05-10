@@ -59,6 +59,11 @@
 
 重新实现安全的 `TO_BOOL_BOOL/INT/LIST/STR` 消费，把 `TO_BOOL_* + POP_JUMP_IF_*` 融合成直接条件分支；摘除 `TO_BOOL_ALWAYS_TRUE`，不保留 `TO_BOOL_NONE`。rigorous 小集合里 `deltablue` 约 `5.2%` faster，`chaos` 约 `4.4%` faster，`sqlglot_v2_parse` 约 `2.6%` faster，没有最终候选里稳定超过 `3%` 的回退。
 
+### [arm-fuse-compare-branches](https://github.com/Cookie4Cat/cinderx/tree/arm-fuse-compare-branches)
+对应优化记录：[aarch64 Compare-Branch Fusion 优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-aarch64-Compare-Branch-Fusion)
+
+aarch64 后端 LIR/codegen 优化：把 `Test/BitTest + BranchCC` 融合成单条 ARM 原生 `cbz`/`cbnz`/`tbz`/`tbnz` 指令。重点命中 Python refcount 路径里的 immortal sign-bit 检查（每次 `Py_INCREF`/`Py_DECREF` 都会跑）。Kunpeng 920 上 8/8 pyperformance 用例 median 正向（+0.35% ~ +3.73%），`fannkuch` +3.73% 最显著。richards JIT 输出消除 4647 条指令。
+
 ## JIT 优化记录
 
 ### [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
@@ -84,6 +89,9 @@
 
 ### [优化 `meteor_contest` 的容器 fast path](https://github.com/Cookie4Cat/cinderx/wiki/JIT-METEOR_CONTEST)
 围绕 `meteor_contest` 的容器热点做一组保守 fast path，总体拿到约 `6.4%` 正式收益。
+
+### [aarch64 Compare-Branch Fusion 优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-aarch64-Compare-Branch-Fusion)
+ARM 专属 LIR / codegen 优化：把"`Test/BitTest` + 条件分支"两条指令融合成 `cbz`/`cbnz`/`tbz`/`tbnz`。重点命中 Python refcount immortal sign-bit 检查。Kunpeng 上 pyperformance 8/8 median 正向，`fannkuch` +3.73%。
 
 ## 建议阅读顺序
 
