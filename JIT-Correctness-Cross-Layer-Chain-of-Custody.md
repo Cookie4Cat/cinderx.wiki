@@ -46,6 +46,23 @@
 6. `失效处理`
    - 如果前提不再成立，怎么 deopt、fallback 或回退解释器
 
+## 常用链路表
+
+review 一个跨层优化时，可以把前提按下面这条链路摊开：
+
+```text
+CPython predicate
+-> bytecode / specialized opcode
+-> BytecodeInstruction 解释
+-> builder guard / preload fact
+-> HIR type fact / simplify
+-> LIR lowering / runtime helper
+-> deopt / FrameState / refcount
+-> end-to-end semantic test
+```
+
+每一箭头都要能回答：前提是原样传递、被收窄、被放宽，还是被拆成了多个更具体的前提。放宽前提时，必须指出剩余语义由哪一层继续承担，并用负例证明。
+
 ## 评审 checklist
 
 做 code review 时，至少逐项问下面这些问题：

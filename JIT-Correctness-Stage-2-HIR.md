@@ -49,6 +49,21 @@ HIR 变换前后，函数在可观察行为上等价。
 - `Borrowed/Owned`
 - preload 相关值和前提
 
+## HIR Guard / Deopt Review Checklist
+
+对 HIR 里的 fast path、simplify、lowering 前变换，review 时至少要检查：
+
+- type fact 是否只在对应 guard 保护范围内使用
+- guard 是否 dominate 所有依赖这个前提的使用点
+- guard miss 时是否有完整 deopt / fallback 路径
+- may-raise HIR 是否携带正确 `FrameState`
+- helper 替换是否保持异常类型、异常时机和 side effect 顺序
+- HIR simplify 是否扩大了 builder / preload 原本建立的前提
+- 删除看似冗余的指令前，是否确认它不承载异常、refcount、memory 或 deopt 语义
+- refcount insertion 是否仍能理解变换后的 HIR 形状
+
+如果 fast path 的前提比 CPython fast path 更宽，必须用负例证明剩余语义仍由后续 HIR 或 runtime helper 正确处理。
+
 ## Refcount 在这一层的归位
 
 `refcount insertion` 属于 Stage 2 的正确性义务。

@@ -8,6 +8,7 @@
 ## 优化方法论
 
 - [JIT Optimization Playbook](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Playbook)
+- [JIT Optimization Correctness Contract](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)
 - [Pyperformance + CinderX JIT 跑法](https://github.com/Cookie4Cat/cinderx/wiki/Pyperformance-CinderX-JIT-Runbook)
 - [TO_BOOL_BOOL 错误优化反面案例](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL_BOOL-False-Positive)
 - [TO_BOOL 分支融合优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-TO_BOOL-Branch-Fusion)

@@ -40,6 +40,21 @@
   - guarded assumption
 - 任何靠 preload 获得的前提，都必须能被 guard 保住，或者在失效时回退
 
+## Adaptive / Specialized Opcode Checklist
+
+当改动消费 CPython adaptive / specialized opcode 时，除了普通 bytecode 解释正确性，还要显式回答：
+
+- base opcode 是什么，`unspecialize()` 后是否回到正确语义
+- inline cache size / stack effect 是否仍按正确 opcode 解释
+- oparg 语义是否和 base opcode 一致
+- CPython specialization predicate 是什么
+- builder / preload 是否把这个 predicate 当成永久事实
+- JIT guard 是等价、收窄，还是放宽了 CPython predicate
+- predicate 失效时是 deopt、fallback，还是继续走通用 Python 语义
+- 未支持的同族 specialized opcode 是否能安全回到 base opcode，而不是 compile-time 失败
+
+这类改动的测试至少应该包含：目标 specialized opcode 的正例、guard miss 负例、异常边，以及 specialized opcode enabled / disabled 的语义等价。
+
 ## 机器检查
 
 - bytecode offset 和 stack effect 检查

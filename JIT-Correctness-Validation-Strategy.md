@@ -40,6 +40,14 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
 
 如果这 6 个问题说不清，通常说明改动还没有收敛到可证明的形状。
 
+## PR 级 Living Checklist
+
+除了按阶段回答上面的 6 个问题，每个优化 PR 还应该填写一份轻量 correctness contract。
+
+这份 checklist 是 living document：先覆盖当前已经反复遇到的 bytecode / specialized opcode / HIR guard / deopt 风险；后续 review 新类型优化时，再把 LIR、codegen、runtime helper、refcount、free-threading 等经验回填进去。
+
+入口：[JIT Optimization Correctness Contract](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)
+
 ## 统一要求
 
 无论哪一层，工程上接近“证明正确”的最低要求都是：
@@ -87,5 +95,6 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
 ## 相关页面
 
 - [JIT Test Gate Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Test-Gate-Strategy)
+- [JIT Optimization Correctness Contract](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)
 - [Cross-Layer - Chain of Custody](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Cross-Layer-Chain-of-Custody)
 - [Cross-Layer - Inliner Correctness](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Cross-Layer-Inliner)
