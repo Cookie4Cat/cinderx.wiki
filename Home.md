@@ -15,6 +15,12 @@
 
 这页总结了这一轮优化里沉淀下来的流程、判断标准、常见成功模式、常见误区，以及 ARM benchmark tooling 的定位。
 
+## 优化复盘
+
+- [`UNPACK_SEQUENCE` tuple/list fast path 复盘](https://github.com/Cookie4Cat/cinderx/wiki/JIT-UNPACK_SEQUENCE)
+
+记录 `e90e71f5` 的当前结论：20 项筛选没有覆盖 dedicated `unpack_sequence`，但专项 A/B 显示 `11.640 ns -> 2.079 ns`，约 `5.60x`；code size 从 `47,528 B` 到 `86,888 B`，成本可接受。HIR/LIR/机器码 dump 对上 tuple/list exact fast path、长度 guard 和 `UNPACK_SEQUENCE` deopt fallback；semantic probe 未发现已覆盖 case 的 JIT/解释器行为差异。后续按 manual-priority targeted candidate 回放。
+
 ## 分支说明
 
 ### [codex/opt-store-attr-instance-value-3144-20260427](https://github.com/Cookie4Cat/cinderx/tree/codex/opt-store-attr-instance-value-3144-20260427)
@@ -93,6 +99,9 @@ aarch64 后端 LIR/codegen 优化：把 `Test/BitTest + BranchCC` 融合成单�
 
 ### [aarch64 Compare-Branch Fusion 优化](https://github.com/Cookie4Cat/cinderx/wiki/JIT-aarch64-Compare-Branch-Fusion)
 ARM 专属 LIR / codegen 优化：把"`Test/BitTest` + 条件分支"两条指令融合成 `cbz`/`cbnz`/`tbz`/`tbnz`。重点命中 Python refcount immortal sign-bit 检查。Kunpeng 上 pyperformance 8/8 median 正向，`fannkuch` +3.73%。
+
+### [`UNPACK_SEQUENCE` tuple/list fast path 复盘](https://github.com/Cookie4Cat/cinderx/wiki/JIT-UNPACK_SEQUENCE)
+记录 `e90e71f5` 的 targeted unpack 优化复盘：dedicated `unpack_sequence` 上 `5.60x`，compile/code-size 成本可接受；当前证据支持回放原始优化并补齐 focused correctness tests。
 
 ## 建议阅读顺序
 
