@@ -1,13 +1,6 @@
 # JIT Correctness Validation Strategy
 
-这组页面只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，JIT 各阶段改动本身要怎么证明“这一层没有把语义改坏”。
-
-它和 [JIT Test Gate Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Test-Gate-Strategy) 的分工是：
-
-- `JIT Test Gate Strategy`
-  - 讲 `PR / nightly / weekly` 怎么跑
-- 这组页面
-  - 讲 bytecode、HIR、LIR、codegen、deopt、端到端语义这些阶段各自要证明什么
+这组页面只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，JIT 各阶段改动本身要怎么证明“这一层没有把语义改坏”。
 
 ## 分层入口
 
@@ -44,7 +37,7 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
 
 除了按阶段回答上面的 6 个问题，每个优化 PR 还应该填写一份轻量 correctness contract。
 
-这份 checklist 是 living document：先覆盖当前已经反复遇到的 bytecode / specialized opcode / HIR guard / deopt 风险；后续 review 新类型优化时，再把 LIR、codegen、runtime helper、refcount、free-threading 等经验回填进去。
+这份 checklist 是 living document：先覆盖当前已经反复遇到的 bytecode / specialized opcode / HIR guard / deopt 风险；后续 review 新类型优化时，再把 LIR、codegen、runtime helper、refcount 等经验回填进去。
 
 入口：[JIT Optimization Correctness Contract](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)
 
@@ -71,10 +64,6 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
   - `cinderx/Jit/hir/ssa.cpp`
 - HIR stats
   - `cinderx/Jit/hir/hir_stats.cpp`
-- jitlist 缩小工具
-  - `cinderx/TestScripts/jitlist_bisect.py`
-- 多线程编译专项
-  - `cinderx/TestScripts/test_multithreaded_compile.sh`
 
 ## 跨层议题
 
@@ -84,8 +73,6 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
   - 它同时依赖 preload、HIR、deopt、frame state
 - chain-of-custody
   - 某一层建立的语义前提，下一层如何继续保持并验证
-- PEP 669 / `sys.monitoring`
-  - 主要落在 Stage 5 和 Stage 6，后续再细化
 
 这两个方法论类议题先单独占位：
 
