@@ -4,8 +4,6 @@
 
 ## 这一层的 oracle
 
-Stage 6 不再讲 `PR / nightly / weekly` 怎么排班；那是 gate 页的工作。
-
 这一层只定义端到端 oracle：
 
 - `JIT` 和 `no-JIT` 的可观察行为必须等价
@@ -31,14 +29,12 @@ Stage 6 不再讲 `PR / nightly / weekly` 怎么排班；那是 gate 页的工�
 - 用 `test_cinderx` 补 cinderx 机制级专项
 - 用 `RuntimeTests` 补内核级反例和不变量测试
 - 用 telemetry 证明端到端测试真的走到了 JIT，而不是只在解释器里绿了
-- 用 isolation / respawn / repeat 处理长生命周期污染和低概率问题
 
 ## 机器检查
 
 - 测试结果本身
 - telemetry 证明 JIT 真的被触发
 - deopt 信息没有异常膨胀
-- isolation / respawn 机制本身稳定
 
 ## 最低测试
 
