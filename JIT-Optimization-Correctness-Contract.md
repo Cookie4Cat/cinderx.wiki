@@ -2,7 +2,7 @@
 
 这页是给单个 JIT 优化 PR 使用的轻量 checklist。
 
-它不是一次性写完的完整规范，而是 living document：先覆盖当前已经反复遇到的 bytecode / specialized opcode / HIR guard / deopt 风险；后续 review 新类型优化时，再把 LIR、codegen、runtime helper、refcount、free-threading 等经验回填进来。
+它不是一次性写完的完整规范，而是 living document：先覆盖当前已经反复遇到的 bytecode / specialized opcode / HIR guard / deopt 风险；后续 review 新类型优化时，再把 LIR、codegen、runtime helper、refcount等经验回填进来。
 
 ## 怎么使用
 
@@ -55,10 +55,7 @@ Known non-goals:
 ### P2 - 按风险追加
 
 - stress / randomized inputs
-- 多线程编译
-- free-threading 变体
 - instrumentation / monitoring 交互
-- pyperformance 或 microbenchmark 观察
 
 P2 不是每个 PR 都要跑；当优化触到对应风险时才升级为必要证据。
 
