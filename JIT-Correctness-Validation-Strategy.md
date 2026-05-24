@@ -41,6 +41,21 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
 
 入口：[JIT Optimization Correctness Contract](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)
 
+## RuntimeTests 硬性要求
+
+所有 JIT 优化 PR 只要触碰 bytecode builder、preload、HIR、LIR、codegen、runtime helper、deopt/frame state，或者消费 CPython adaptive / specialized opcode，都必须新增或扩展 `RuntimeTests` 覆盖对应内核级契约。
+
+`test_cinderx`、端到端 Python 测试、pyperformance 或 microbenchmark 不能替代 `RuntimeTests`。它们只能作为系统语义和性能证据的补充；局部 lowering / pass / codegen 契约必须在 `RuntimeTests` 中有机器检查。
+
+最低要求：
+
+- fast path 正例：证明目标路径确实命中，例如目标 specialized opcode、HIR shape、LIR shape、helper 调用或 codegen 形态出现
+- fallback / guard miss 负例：证明前提不成立时不会错误套用 fast path
+- 如果依赖 adaptive / specialized opcode：测试必须先触发目标 opcode，再验证 JIT 消费后的形态或行为
+- 如果改动涉及 deopt、FrameState、borrowed / owned ref、may-raise helper 或 side effect 顺序：必须补对应 RuntimeTests 断言
+
+只有纯文档、注释、测试工具或完全不改变 JIT 行为的重构可以不新增 RuntimeTests；这种例外必须在 PR 说明里显式写清楚。
+
 ## 统一要求
 
 无论哪一层，工程上接近“证明正确”的最低要求都是：
