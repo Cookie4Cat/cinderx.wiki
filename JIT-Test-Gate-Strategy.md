@@ -1,6 +1,6 @@
 # JIT Test Gate Strategy
 
-这页只定义一个范围：`ARM + CPython 3.14 + cinderx` 下，`PR / nightly / weekly` 各自跑什么，怎么把正确性和性能风险分层拦住。
+这页只定义一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，`PR / nightly / weekly` 各自跑什么，怎么把正确性和性能风险分层拦住。
 
 它和 [JIT Correctness Validation Strategy](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Validation-Strategy) 的分工是：
 
@@ -31,7 +31,7 @@
 ## 关系
 
 - 运行模式主要作用在 `Lib/test`
-  - `Lib/test` 是验证 `CPython 3.14` 自适应解释器、specialization 和 JIT 联动的主场
+  - `Lib/test` 是验证 `CPython 3.14.3 (GIL build)` 自适应解释器、specialization 和 JIT 联动的主场
 - 构建模式主要作用在 `RuntimeTests` 和 `test_cinderx`
   - `debug` 用来尽早炸 `assert / verifier`
   - `release` 用来验证真实交付行为

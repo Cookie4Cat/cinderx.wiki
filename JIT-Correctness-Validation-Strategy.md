@@ -2,6 +2,8 @@
 
 这组页面只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，JIT 各阶段改动本身要怎么证明“这一层没有把语义改坏”。
 
+除非页面明确标注为历史实验环境，后续 Test Gate、Stage、Cross-Layer contract 都以这个版本组合为策略基线；`CPython 3.14.4` 等历史实测记录只作为实验结果引用，不作为正确性策略基线。
+
 ## 分层入口
 
 - [Stage 1 - Bytecode Builder and Preload](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-1-Bytecode-Builder-Preload)

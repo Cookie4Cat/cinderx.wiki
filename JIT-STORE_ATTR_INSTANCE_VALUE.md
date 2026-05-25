@@ -19,6 +19,7 @@ CPython 3.14 已经会把 hot instance attribute store 特化成 `STORE_ATTR_INS
 - commit：`1e2d8d89 JIT: specialize STORE_ATTR_INSTANCE_VALUE`
 - Python truth source：`/opt/python-3.14.4/bin/python3.14`
 - ARM server result dir：`/root/work/cinderx-next3-3144-20260427/results/`
+- 版本口径：这是历史实验环境记录，不作为 JIT Correctness Validation Strategy 的策略基线；正确性策略基线以 `CPython 3.14.3 (GIL build)` 为准。
 
 ## 改动内容
 
@@ -139,7 +140,7 @@ callee_compiled=True
 
 ## 性能结果
 
-ARM64 server，CPython 3.14.4，CinderX JIT enabled。
+ARM64 server（历史实验环境，不作为策略基线），CPython 3.14.4，CinderX JIT enabled。
 
 ### Microbench
 

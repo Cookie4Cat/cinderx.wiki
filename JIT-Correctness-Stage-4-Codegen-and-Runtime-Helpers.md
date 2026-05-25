@@ -1,6 +1,6 @@
 # JIT Correctness Stage 4 - Codegen and Runtime Helpers
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，codegen 和 runtime helper 这一层要怎么证明“机器码和 helper 调用没有把上层语义改坏”。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，codegen 和 runtime helper 这一层要怎么证明“机器码和 helper 调用没有把上层语义改坏”。
 
 ## 这一层要证明什么
 

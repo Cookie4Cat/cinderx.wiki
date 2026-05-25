@@ -1,6 +1,6 @@
 # JIT Correctness Cross-Layer - Chain of Custody
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，某一层建立的语义前提、metadata 和恢复信息，如何在后续各层里持续被保留、验证和消费。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，某一层建立的语义前提、metadata 和恢复信息，如何在后续各层里持续被保留、验证和消费。
 
 ## 这个话题在解决什么问题
 

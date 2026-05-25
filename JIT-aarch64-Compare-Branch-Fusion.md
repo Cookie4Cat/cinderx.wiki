@@ -124,7 +124,7 @@ bbb.appendInstr(Instruction::kTest32, r1, r1);   // <-- 不是 kTest
 
 ## Kunpeng 实测结果
 
-测试环境：Huawei Cloud ECS，HiSilicon Kunpeng 920（TaiShan v110，0x48/0xd01），openEuler 2.0，GCC 14.2，CPython 3.14.4。
+测试环境（历史实验记录，不作为 JIT Correctness Validation Strategy 的策略基线）：Huawei Cloud ECS，HiSilicon Kunpeng 920（TaiShan v110，0x48/0xd01），openEuler 2.0，GCC 14.2，CPython 3.14.4。
 
 ### JIT 指令数对比（richards JIT 编译的 203 个函数）
 

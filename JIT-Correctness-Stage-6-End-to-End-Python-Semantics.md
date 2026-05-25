@@ -1,6 +1,6 @@
 # JIT Correctness Stage 6 - End-to-End Python Semantics
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，端到端要拿什么当 oracle，证明“JIT 打开以后，从 Python 用户视角看程序行为仍然等价”。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，端到端要拿什么当 oracle，证明“JIT 打开以后，从 Python 用户视角看程序行为仍然等价”。
 
 ## 这一层的 oracle
 

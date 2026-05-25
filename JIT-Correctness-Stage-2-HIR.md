@@ -1,6 +1,6 @@
 # JIT Correctness Stage 2 - HIR
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，HIR 及其 passes 要怎么证明“这一层的变换没有把语义改坏”。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，HIR 及其 passes 要怎么证明“这一层的变换没有把语义改坏”。
 
 ## 这一层要证明什么
 

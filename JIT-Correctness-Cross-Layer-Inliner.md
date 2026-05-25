@@ -1,6 +1,6 @@
 # JIT Correctness Cross-Layer - Inliner Correctness
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，inliner 为什么天然是跨层正确性问题，以及当前最少要怎么证明它没有把语义改坏。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，inliner 为什么天然是跨层正确性问题，以及当前最少要怎么证明它没有把语义改坏。
 
 ## 这个话题在解决什么问题
 

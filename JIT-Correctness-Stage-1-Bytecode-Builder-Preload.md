@@ -1,6 +1,6 @@
 # JIT Correctness Stage 1 - Bytecode, Builder, and Preload
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，bytecode、builder 和 preload 这一层本身要怎么证明没有把语义改坏。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，bytecode、builder 和 preload 这一层本身要怎么证明没有把语义改坏。
 
 ## 第一原则
 

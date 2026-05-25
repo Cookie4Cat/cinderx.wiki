@@ -1,6 +1,6 @@
 # JIT Correctness Stage 5 - Deopt, Frame, and Runtime Reference Consistency
 
-这页只讨论一个范围：`ARM + CPython 3.14 + cinderx` 下，deopt、frame 恢复和运行时引用一致性要怎么证明“JIT 在运行时状态切换里没有把语义改坏”。
+这页只讨论一个范围：`ARM (aarch64) + CPython 3.14.3 (GIL build) + cinderx` 下，deopt、frame 恢复和运行时引用一致性要怎么证明“JIT 在运行时状态切换里没有把语义改坏”。
 
 ## 这一层要证明什么
 
