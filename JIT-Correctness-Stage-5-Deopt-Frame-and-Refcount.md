@@ -44,6 +44,28 @@
 
 - PEP 669 / `sys.monitoring`
 
+## Deopt / live refs 测试模板
+
+Stage 5 不重新负责 `refcount insertion`，但当改动会影响 deopt 点、helper call site、exception edge 或 live owned refs 时，必须证明运行时切回解释器后引用状态还能接住。
+
+触发条件：
+
+- 新增、删除或移动 deopt point / safepoint
+- 改变 FrameState 里 live stack / local / cell / freevar 的对象集合
+- 让 fast path 在 deopt 前持有 owned refs
+- helper / fallback 可能在 incref / decref 之间抛异常
+- container mutation 或 attribute store 可能在 fallback / deopt 前后改变对象所有权
+- traceback、profiling、monitoring 需要观察同一帧状态
+
+适用测试模式：
+
+- deopt with live owned refs，证明恢复后不会 leak、double-decref 或 early-free
+- may-raise helper before / after incref / decref，证明异常路径引用状态正确
+- fallback 后继续解释器执行，证明 owned refs 被正确移交或释放
+- container mutation during helper / fallback，证明旧值和新值的生命周期都正确
+- traceback / introspection after deopt，证明 frame 值和引用状态一致
+- debug build refleak-style test，用来兜底发现不平衡的 owned refs
+
 ## 机器检查
 
 - frame / deopt metadata 检查
@@ -57,6 +79,7 @@
 - frame tests
 - traceback / introspection tests
 - generator / coroutine deopt tests
+- refcount-sensitive deopt / live refs tests
 - `settrace` / `setprofile` / `sys.monitoring` tests
 
 ## 额外注意

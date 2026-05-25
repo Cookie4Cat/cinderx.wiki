@@ -82,6 +82,30 @@ HIR 变换前后，函数在可观察行为上等价。
 
 Stage 5 只再承担 deopt 时 live-reg / 引用一致性这半。
 
+## Refcount-sensitive HIR 测试模板
+
+不是每个 PR 都需要 refcount 专项测试。只有当改动触到下面任一类风险时，才把它升级为 refcount-sensitive：
+
+- 改变 HIR value 的 `Borrowed/Owned` 关系
+- 改变 `refcount insertion` 能看到的 HIR 形状或 use-def 关系
+- 新增、删除或重排可能 `may-raise` 的 helper / runtime call
+- 改变 incref / decref lowering、fast path、fallback 或 helper call 顺序
+- 改变 container mutation、element replacement、attribute store 等会转移对象所有权的路径
+- 让 fast path 在 deopt 前后持有 live owned refs
+- 特别处理 immortal object 的 incref / decref skip path
+
+一旦触发 refcount-sensitive，测试不要求机械全跑，但必须覆盖和改动相关的模式：
+
+- debug build refleak-style test
+- borrowed ref 被误当 owned ref 的负例
+- owned ref 被误当 borrowed ref 的 early-free / leak 负例
+- may-raise helper 在 incref / decref 前后的异常路径
+- mortal sentinel object 路径，例如带 `__del__`、weakref callback 或可观察 cleanup 的对象
+- immortal object incref / decref skip path
+- container mutation during helper / fallback
+
+immortal object 测试不能单独作为 refcount 正确性的唯一证据。PEP 683 明确 immortal object 是 CPython 内部实现细节，`Py_INCREF()` / `Py_DECREF()` 对 immortal 对象会 no-op，且“如何识别 immortal、哪些对象 immortal、哪些内存管理动作被跳过”都可能随版本变化。因此如果测试覆盖 immortal skip path，也应该同时覆盖一个 mortal sentinel object 路径，避免 immortal no-op 掩盖 owned / borrowed 错误。
+
 ## 机器检查
 
 保持并扩展现有设施：
@@ -107,7 +131,7 @@ Stage 5 只再承担 deopt 时 live-reg / 引用一致性这半。
 - HIR 文本正例
 - HIR 文本负例
 - deopt / frame 测试
-- refcount 相关测试
+- refcount-sensitive 改动的专项测试
 - 端到端执行测试
 
 ## 额外注意

@@ -49,7 +49,7 @@ Known non-goals:
 - HIR shape 或 opcode count 证据
 - deopt / FrameState 覆盖
 - may-raise helper 的异常传播测试
-- refcount-sensitive path 覆盖
+- refcount-sensitive path 覆盖（仅当改动触到引用所有权、refcount insertion、helper 异常边、deopt live refs 等风险）
 - specialized opcode enabled / disabled 等价
 
 ### P2 - 按风险追加
@@ -58,6 +58,22 @@ Known non-goals:
 - instrumentation / monitoring 交互
 
 P2 不是每个 PR 都要跑；当优化触到对应风险时才升级为必要证据。
+
+## Refcount-sensitive Trigger
+
+`Refcount considerations` 不是每个 PR 都要展开。普通 opcode routing、纯 metadata 说明、无 ownership 变化的测试补充，可以写“不适用，因为没有改变 borrowed / owned 关系、refcount insertion 输入形状、helper call 顺序或 deopt live refs”。
+
+如果 PR 触到下面任一项，就进入 refcount-sensitive 路径，并从 Stage 2 / Stage 5 的测试模板里选择适用证据：
+
+- 改变 `Borrowed/Owned` 关系
+- 改变 `refcount insertion` 能看到的 HIR 形状
+- 新增、删除或重排 `may-raise` helper / runtime call
+- 改变 incref / decref lowering、fast path 或 fallback
+- 改变 container mutation / attribute store / element replacement 的所有权转移
+- 让 deopt 点之前存在 live owned refs
+- 优化 immortal object 的 incref / decref skip path
+
+refcount-sensitive PR 不要求机械覆盖所有模式，但 `Required tests` 里必须说明选择了哪些模式，以及为什么足够覆盖本次风险。immortal object 路径最好配一个 mortal sentinel object 路径，避免 immortal no-op 掩盖 owned / borrowed 错误。
 
 ## Negative Test Matrix
 
