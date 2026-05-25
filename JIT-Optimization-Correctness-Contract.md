@@ -54,7 +54,7 @@ Known non-goals:
 
 ### P2 - 按风险追加
 
-- stress / randomized inputs
+- stress / randomized / property inputs（新增或放宽 fast path 时至少选一组）
 - instrumentation / monitoring 交互
 
 P2 不是每个 PR 都要跑；当优化触到对应风险时才升级为必要证据。
@@ -91,6 +91,20 @@ refcount-sensitive PR 不要求机械覆盖所有模式，但 `Required tests` �
 - specialized opcode enabled -> disabled equivalence
 
 负例的目的不是让 fast path 继续命中，而是证明前提不成立时不会错误套用 fast path。
+
+## Randomized / Property / Metamorphic Tests
+
+这层不是全量 fuzz 要求。只有当 PR 新增 / 放宽 fast path、消费 specialized opcode，或改变 guard / fallback 边界时，才至少选择一组轻量 randomized / property / metamorphic test。
+
+目标是比较同一输入族在 `JIT on/off`、`specialized/unspecialized`、`fast/fallback` 下行为等价，并覆盖组合态而不是只覆盖单点例子。
+
+可选模板：
+
+- list / int subscript：`[-len-2, len+2]` 附近随机 index、`bool` vs `int` subclass、抛异常前有 side effect 的 `__index__`、guard 和 load 之间通过 callback mutation 改 list
+- attr / method：type version change、instance dict appears / disappears、descriptor mutates global state、subclass `__getattribute__` boundary
+- numeric：int / float / bool mixing、overflow boundary、custom `__radd__` / `__sub__` / `__rsub__`
+
+如果只选择其中一组，`Required tests` 里说明它对应的 fast path 风险；不需要为无关 fast path 补齐所有模板。
 
 ## Adaptive / Specialized Opcode Notes
 
