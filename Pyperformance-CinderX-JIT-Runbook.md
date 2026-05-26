@@ -172,6 +172,89 @@ CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 \
 
 这里即使 shell 环境里有 `CINDERX_PLUGIN_ENABLE=1`，driver 也不会自动启用 CinderX，因为 driver venv 没有安装 CinderX wheel；真正加载 CinderX 的是 worker venv。
 
+### 交付场景 rehearsal：manager 和 worker 都跑在 CinderX 下
+
+如果目标是验证“用户在已经安装 CinderX 的 Python 环境里运行 pyperformance 或其它工具”这种交付场景，可以给每个优化创建一个独立 `opt-venv`，里面同时安装 `pyperformance` 和该优化对应的 CinderX wheel。这样 pyperformance manager、venv 准备阶段和 benchmark worker 都会在 CinderX 开启的环境下运行，可以捕获框架代码被 JIT 后暴露出来的正确性问题。
+
+目录建议：
+
+```text
+/root/work/cinderx-opt-runs/<opt-name>-<sha>/
+  opt-venv/
+  pyperf-work/
+  wheelhouse/
+  results/
+```
+
+最小 smoke：
+
+```bash
+CPY=/path/to/python3.14
+WHEELHOUSE=/path/to/cinderx-wheelhouse
+RUN_ROOT=/root/work/cinderx-opt-runs/loadattr-b0c96b2
+OPT_VENV="$RUN_ROOT/opt-venv"
+PYPERF_WORK="$RUN_ROOT/pyperf-work"
+COMMON_ENV=CINDERX_PLUGIN_ENABLE,PYTHONJITAUTO,AUTO_JIT
+
+mkdir -p "$RUN_ROOT" "$PYPERF_WORK" "$RUN_ROOT/results"
+"$CPY" -m venv "$OPT_VENV"
+OPT_PY="$OPT_VENV/bin/python"
+
+"$OPT_PY" -m pip install pyperformance==1.13.0
+"$OPT_PY" -m pip install --no-index --find-links="$WHEELHOUSE" cinderx
+
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 "$OPT_PY" - <<'PY'
+import cinderx
+import cinderjit
+
+def f(x):
+    return x + 1
+
+for i in range(32):
+    f(i)
+
+print("manager_cinderx", cinderx.__file__)
+print("manager_frame_evaluator", cinderx.is_frame_evaluator_installed())
+print("manager_compile_after", cinderjit.get_compile_after_n_calls())
+print("manager_toy_compiled", cinderjit.is_jit_compiled(f))
+PY
+
+cd "$PYPERF_WORK"
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 \
+  "$OPT_PY" -m pyperformance venv create \
+    --inherit-environ "$COMMON_ENV" \
+    -p "$OPT_PY" \
+    -b richards
+
+bench_venv=$(find "$PYPERF_WORK/venv" -mindepth 1 -maxdepth 1 -type d | head -1)
+"$bench_venv/bin/python" -m pip install --no-index --find-links="$WHEELHOUSE" cinderx
+
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 "$bench_venv/bin/python" - <<'PY'
+import cinderx
+import cinderjit
+print("worker_cinderx", cinderx.__file__)
+print("worker_frame_evaluator", cinderx.is_frame_evaluator_installed())
+print("worker_compile_after", cinderjit.get_compile_after_n_calls())
+PY
+
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 \
+  "$OPT_PY" -m pyperformance run \
+    --debug-single-value \
+    --warmups 1 \
+    --inherit-environ "$COMMON_ENV" \
+    -p "$OPT_PY" \
+    -b richards \
+    -o "$RUN_ROOT/results/richards-smoke.json"
+```
+
+这个 smoke 的通过标准是：
+
+- manager smoke 中 `frame_evaluator True`，`compile_after` 等于预期值。
+- worker smoke 中 `frame_evaluator True`，并且 `cinderx.__file__` 位于该 run 的 worker venv 或本 run 专属 site-packages。
+- `pyperformance run --debug-single-value -b richards` 能完成准备阶段和一次 benchmark worker 执行。
+
+这条 rehearsal 路径更像 correctness / release smoke，不是唯一的性能跑法。正式性能归因仍然建议另跑一组干净 driver + CinderX worker 的 A/B，以避免 pyperformance manager 自身被 JIT 后影响性能结论。
+
 ### 并发和隔离规则
 
 这种跑法有明确的文件级并发风险：不要让两个 pyperformance 任务共享同一个 workdir、同一个 `./venv`、同一个 worker venv、同一个输出 JSON 或同一个待修改的 site-packages。`venv create`、`pip install --force-reinstall`、修改 `pyvenv.cfg` 和 `pyperformance run` 如果并发操作同一棵 worker venv，会出现 wheel 串用、venv 被覆盖、配置被改掉或结果文件互相覆盖。
