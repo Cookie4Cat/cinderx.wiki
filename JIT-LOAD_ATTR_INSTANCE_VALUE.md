@@ -31,6 +31,27 @@ fast path 只在以下条件都成立时命中：
 
 任一条件不满足时，直接回退到通用 Python API，因此语义保持保守。
 
+### 已知反例：protected region 中的 `AttributeError`
+
+这里的“回退到通用 Python API”只说明对象属性访问语义本身保守，不自动说明异常传播边保守。`CPython 3.14` 使用 `co_exceptiontable` 表示 `try` / `except` / `finally` / `with` 的 protected range；如果 `LOAD_ATTR_INSTANCE_VALUE` 位于 protected region 内，helper fallback 抛出的 `AttributeError` 必须仍然被当前 frame 的 handler 捕获。
+
+曾经出现过一个 pyperformance 准备阶段反例：`pyperformance._benchmark.Benchmark.requirements_lockfile` 是一个 property，getter 内部用 `try/except AttributeError` 处理缺失的 `_lockfile`。
+
+```python
+class BenchLike:
+    @property
+    def requirements_lockfile(self):
+        try:
+            return self._lockfile
+        except AttributeError:
+            self._lockfile = "created"
+            return self._lockfile
+```
+
+正确行为是 fresh object 上的 `hasattr(obj, "requirements_lockfile")` 返回 `True`，并由 property getter 自己初始化 `_lockfile`。错误 lowering 会让 helper fallback 抛出的 `AttributeError` 没有进入 getter 的 same-frame `except AttributeError`，而是逃到外层 `hasattr()`；于是 `hasattr()` 返回 `False`，pyperformance 后续把 `Benchmark` 对象误当成 requirements 参数处理，最终在 `ensure_reqs(*requirements)` 处报 `TypeError`。
+
+因此这个优化的额外边界是：如果 specialized attr opcode 位于 `co_exceptiontable` protected range 内，必须证明 helper fallback 的 exception edge 与原 bytecode 等价；如果不能证明，就应在该 protected region 内回退到 generic `LoadAttr` / `StoreAttr` lowering。
+
 ## 效果
 
 这条优化主要降低的是实例字段访问的通用 runtime 开销。对 `richards`、`deltablue` 这类对象字段访问密集的 workload，有一轮稳定而明显的收益。
@@ -42,3 +63,4 @@ fast path 只在以下条件都成立时命中：
 - Python 语义测试：验证 load/store、缺失属性、类版本变化后的 fallback 语义
 - HIR 测试：验证 specialized opcode 确实 lowering 成专门 helper，而不是回到普通 `LoadAttr` / `StoreAttr`
 - RuntimeTests：直接用真实 3.14 inline-cache 元数据验证 fast path 和 fallback 行为
+- protected-region 回归测试：验证 property getter 内部捕获 `AttributeError` 时，specialized attr lowering 不会让异常逃到外层 `hasattr()` / `getattr()`
