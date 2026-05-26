@@ -35,6 +35,17 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
 
 如果这 6 个问题说不清，通常说明改动还没有收敛到可证明的形状。
 
+## 跨层硬问题：may-raise 与 exception table
+
+如果 lowering 引入、删除、移动或替换 `may-raise` 点，除了证明异常类型和异常时机等价，还必须回答：
+
+- 当前 bytecode offset 是否位于 `co_exceptiontable` 的 protected range 内？
+- 原始异常是否应该由当前 frame 的 `try` / `except` / `finally` / `with` handler 捕获？
+- 新 helper、fast path 或 fallback 抛出的异常是否仍然沿着原 bytecode 的 same-frame exception edge 传播？
+- 如果无法证明 exception edge 等价，是否在 protected region 内保守回退到 generic lowering？
+
+这里的核心不是“fallback 调用了通用 Python API 就一定保守”，而是 helper fallback 抛出的异常必须继续被原本应该捕获它的 frame handler 捕获。
+
 ## PR 级 Living Checklist
 
 除了按阶段回答上面的 6 个问题，每个优化 PR 还应该填写一份轻量 correctness contract。

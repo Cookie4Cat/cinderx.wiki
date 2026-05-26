@@ -25,6 +25,7 @@ Fast-path assumptions:
 Guards / checks that protect those assumptions:
 Guard failure behavior:
 May-raise points:
+Exception-table / protected-region behavior:
 Side effects / memory dependencies:
 FrameState / deopt requirements:
 Refcount considerations:
@@ -32,6 +33,8 @@ Version-specific differences:
 Required tests:
 Known non-goals:
 ```
+
+`Exception-table / protected-region behavior` 用来记录 CPython 3.14 zero-cost exception table 相关风险。只要优化消费 adaptive / specialized opcode，并且 fast path、guard miss 或 helper fallback 可能抛异常，就要说明该 opcode 位于 `try` / `except` / `finally` / `with` protected region 时是否仍保持 same-frame handler 语义；如果不能证明，就应说明为什么该 lowering 在 protected region 中禁用或回退到 generic lowering。
 
 ## Evidence Levels
 
@@ -89,6 +92,8 @@ refcount-sensitive PR 不要求机械覆盖所有模式，但 `Required tests` �
 - monomorphic input -> changed runtime input type
 - JIT on -> JIT off equivalence
 - specialized opcode enabled -> disabled equivalence
+- unprotected opcode -> opcode inside `co_exceptiontable` protected range
+- outer `hasattr` / `getattr` sees exception -> same-frame property getter catches exception internally
 
 负例的目的不是让 fast path 继续命中，而是证明前提不成立时不会错误套用 fast path。
 
