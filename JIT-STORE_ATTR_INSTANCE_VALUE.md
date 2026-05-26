@@ -150,7 +150,7 @@ store_attr_instance_value: 1.06 ms -> 691 us, 1.54x faster
 
 ### Selected pyperformance
 
-注意：正式结果使用 pyperformance-created venv，并通过 `sitecustomize` 导入/启用 CinderX JIT，避免误测解释器路径。
+注意：正式结果使用 pyperformance-created worker venv，并在 `venv create` 后把待测 CinderX 配进 worker site-packages；driver venv 保持干净，避免 pyperformance manager / 准备阶段也被 CinderX/JIT 影响。
 
 ```text
 chaos          223 ms -> 210 ms, 1.06x faster

@@ -1,6 +1,6 @@
 # Pyperformance + CinderX JIT 跑法
 
-这页记录如何用 `pyperformance` 评估 CinderX JIT 优化。核心原则是：先确认 benchmark 的调用形态，再选择 JIT 阈值和 warmup；最后必须用 probe / HIR 证明热点函数确实进入了 CinderX JIT。
+这页记录如何用 `pyperformance` 评估 CinderX JIT 优化。核心原则是：先用干净的 pyperformance driver 创建 benchmark worker venv，再把待测 CinderX 配进 worker venv 的 site-packages；之后选择 JIT 阈值和 warmup，并用 probe / HIR 证明热点函数确实进入了 CinderX JIT。
 
 ## 0. 这页能解决什么
 
@@ -11,14 +11,15 @@
 - 如何判断一次结果是不是真的触发了 CinderX JIT。
 - 什么时候可以把结果写进优化结论。
 
-但从零复现实验还需要已有的本地 benchmark 框架，包括：
+从零复现实验还需要已有的本地 benchmark 环境，包括：
 
 - 能构建 base/head 两份 CinderX。
 - 能在 Docker / ARM 环境里运行同一套 Python 和 pyperformance。
-- 有负责注入 `sitecustomize.py` 的 runner，例如 `perf/scripts/run-cinderx-pyperformance.py` 或 `perf/scripts/run-cinderx-pyperformance-suppress.py`。
-- runner 已经把 `PYTHONPATH`、`PYTHONNOUSERSITE`、`LD_LIBRARY_PATH` 和 `CINDERX_COMPILE_AFTER` 传进 pyperf worker。
+- 有一个不安装 CinderX wheel 的干净 pyperformance driver venv。
+- 每个 base/head 各自有独立 pyperformance workdir 和 worker venv。
+- 待测 CinderX wheel 已经安装进对应 worker venv，或按 README 方式让 worker venv 能看到已安装 CinderX 的 site-packages。
 
-如果这些脚本不存在，先不要直接手写 `pyperformance run` 得出结论；应该先补 runner 和 probe，否则很容易跑出“看起来正常、实际没有加载 `_cinderx.so`”的结果。
+不要直接用装了 CinderX 的 Python 执行 `CINDERX_PLUGIN_ENABLE=1 python -m pyperformance run ...` 得出结论；那会让 pyperformance manager / venv 创建 / requirements 准备阶段也被 CinderX/JIT 影响。正确边界是：driver 尽量干净，CinderX 只作为 benchmark worker 的 site-packages 和继承环境出现。
 
 ## 1. 先把 benchmark 分成两类
 
@@ -33,7 +34,8 @@
 推荐跑法：
 
 ```bash
---compile-after 10 --warmups 11
+PYTHONJITAUTO=10
+pyperformance run --warmups 11
 ```
 
 这里的 `10/11` 是有意选择：
@@ -45,7 +47,8 @@
 如果只用：
 
 ```bash
---compile-after 10 --warmups 10
+PYTHONJITAUTO=10
+pyperformance run --warmups 10
 ```
 
 对于每个 pyperf value 只调用一次的函数，编译可能落到第一个 measured value 里，结果会混入编译成本。
@@ -70,7 +73,7 @@
 推荐跑法：
 
 ```bash
---compile-after 1000
+PYTHONJITAUTO=1000
 ```
 
 或者使用 `cinderx.jit.auto()` 的默认策略，但为了实验可复现，建议显式记录阈值为 `1000`。
@@ -81,58 +84,117 @@
 
 正式判断一轮结果之前，至少要确认这几件事：
 
-1. `sitecustomize.py` 只在 pyperf benchmark worker 中激活 CinderX JIT。
-2. worker 继承了 `PYTHONPATH`，能加载待测 CinderX 的 `cinderx/PythonLib` 和源码目录。
-3. worker 继承了 `LD_LIBRARY_PATH`，否则 `_cinderx.so` 可能因为找不到新版本 `libstdc++` 而加载失败。
+1. pyperformance driver venv 没有安装待测 CinderX wheel。
+2. pyperformance worker venv 里能 import 到待测 CinderX wheel。
+3. worker 继承了 `CINDERX_PLUGIN_ENABLE` 和 `PYTHONJITAUTO`。
 4. `cinderx.jit.get_compile_after_n_calls()` 是预期阈值。
 5. `cinderx.is_frame_evaluator_installed()` 为 `True`。
 6. 热点函数出现在 `cinderx.jit.get_compiled_functions()` 里。
 
-这次 `nbody` 调试里遇到的真实问题是：`sitecustomize.py` 执行了，但 pyperf 子 worker 没继承 `LD_LIBRARY_PATH`，导致 `_cinderx.so` 加载失败。表面上 benchmark 正常跑完，实际 compiled functions 是 0，所以数字不能用。
+这类问题最容易产生“数字看起来正常，但实际没测到 CinderX”的假象。只要 worker venv 没有正确加载 `_cinderx.so`，或者 `compile_after` 不是预期值，这轮结果就不能作为 CinderX JIT 性能证据。
 
-## 3. 推荐的 worker 注入方式
+## 3. 推荐的 worker venv 准备方式
 
-runner 里生成临时 `sitecustomize.py`，并通过 `--inherit-environ` 把必要环境传给 pyperf worker：
+推荐把 pyperformance driver 和 benchmark worker 分开理解：
 
-```bash
-PYTHONPATH=<instrument_site>:<cinderx>/cinderx/PythonLib:<cinderx>
-PYTHONNOUSERSITE=1
-CINDERX_COMPILE_AFTER=10
-LD_LIBRARY_PATH=<toolchain-libs>:...
-```
+- driver：只安装 `pyperformance`，不安装待测 CinderX wheel。
+- worker：由 `pyperformance venv create` 创建，负责真实执行 benchmark，需要能从 site-packages 加载待测 CinderX。
 
-pyperformance 命令需要继承：
+一个最小流程：
 
 ```bash
---inherit-environ PYTHONPATH,PYTHONNOUSERSITE,LD_LIBRARY_PATH,CINDERX_COMPILE_AFTER
+DRIVER=/path/to/clean-driver-venv/bin/python
+TARGET=/path/to/cpython-or-target-venv/bin/python
+WHEELHOUSE=/path/to/cinderx-wheelhouse
+WORK=/path/to/pyperf-work
+BENCHES=richards,richards_super,deltablue,go,raytrace
+
+mkdir -p "$WORK"
+cd "$WORK"
+
+"$DRIVER" -m pip install pyperformance==1.13.0
+"$DRIVER" -m pyperformance venv create \
+  --inherit-environ http_proxy,https_proxy \
+  -p "$TARGET" \
+  -b "$BENCHES"
+
+bench_venv=$(find "$WORK/venv" -mindepth 1 -maxdepth 1 -type d | head -1)
+test -n "$bench_venv"
 ```
 
-如果要记录 probe，再额外继承：
+然后配置 worker 的 site-packages。更稳妥的方式是直接把待测 wheel 装进 worker venv：
 
 ```bash
-CINDERX_SUPPRESS_PROBE_OUT
-CINDERX_SUPPRESS_FUNCS
+"$bench_venv/bin/python" -m pip install \
+  --no-index --find-links="$WHEELHOUSE" \
+  --force-reinstall cinderx
 ```
 
-`sitecustomize.py` 应该只在 pyperf worker 中激活，而不是在 manager、venv 创建、pip install 阶段激活。判断条件可以基于：
+如果当前环境已经按 README 把 CinderX 安装到了 target/system site-packages，也可以在 `venv create` 后修改 worker 的 `pyvenv.cfg`：
 
-- `sys.argv` 中有 `run_benchmark.py` 或 `/benchmarks/bm_`
-- 同时有 `--worker` 或 `--worker-*`
+```bash
+sed -i 's/^include-system-site-packages = false/include-system-site-packages = true/' \
+  "$bench_venv/pyvenv.cfg"
+```
+
+两种方式选一种即可；base/head 对比时更推荐 per-worker 安装 wheel，避免系统 site-packages 变成共享可变状态。
+
+先直接用 worker venv 验证 CinderX/JIT 激活：
+
+```bash
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 \
+  "$bench_venv/bin/python" - <<'PY'
+import cinderx
+import cinderjit
+
+print("cinderx", cinderx.__file__)
+print("frame_evaluator", cinderx.is_frame_evaluator_installed())
+print("compile_after", cinderjit.get_compile_after_n_calls())
+PY
+```
+
+期望看到 `frame_evaluator True` 和预期的 `compile_after`。`AUTO_JIT` 只是兼容部分外层脚本的约定变量，CinderX 运行时真正读取的是 `PYTHONJITAUTO`。
+
+运行时让 worker 继承 CinderX 开关：
+
+```bash
+COMMON_ENV=CINDERX_PLUGIN_ENABLE,PYTHONJITAUTO,AUTO_JIT
+
+cd "$WORK"
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=8 AUTO_JIT=8 \
+  "$DRIVER" -m pyperformance run \
+    --inherit-environ "$COMMON_ENV" \
+    --warmups 3 \
+    -p "$TARGET" \
+    -b "$BENCHES" \
+    -o "$WORK/result.json"
+```
+
+这里即使 shell 环境里有 `CINDERX_PLUGIN_ENABLE=1`，driver 也不会自动启用 CinderX，因为 driver venv 没有安装 CinderX wheel；真正加载 CinderX 的是 worker venv。
+
+### 并发和隔离规则
+
+这种跑法有明确的文件级并发风险：不要让两个 pyperformance 任务共享同一个 workdir、同一个 `./venv`、同一个 worker venv、同一个输出 JSON 或同一个待修改的 site-packages。`venv create`、`pip install --force-reinstall`、修改 `pyvenv.cfg` 和 `pyperformance run` 如果并发操作同一棵 worker venv，会出现 wheel 串用、venv 被覆盖、配置被改掉或结果文件互相覆盖。
+
+安全做法是：
+
+- base/head 使用不同 workdir，例如 `base-pyperf/` 和 `cand-pyperf/`。
+- 每个并发任务都有自己的 `venv/`、output JSON、log 和 wheelhouse。
+- 如果使用 `include-system-site-packages = true`，不要在跑分期间更新全局 CinderX 安装。
+- 正式性能测量不要在同一台机器上并发跑多组 benchmark；即使文件隔离正确，CPU/IO/cache 竞争也会污染结果。并发只适合做 build、venv 准备或 `--debug-single-value` plumbing smoke。
 
 ## 4. 低调用 / 长循环 benchmark 的固定验证模板
 
 推荐命令形态：
 
 ```bash
-python perf/scripts/run-cinderx-pyperformance-suppress.py \
-  --benchmarks nbody,raytrace,fannkuch,spectral_norm,scimark,float,nqueens \
-  --mode rigorous \
-  --compile-after 10 \
-  --warmups 11 \
-  --cinderx-src /work/cinderx-pr70-head \
-  --output /path/to/head-nbody.json \
-  --log /path/to/head-nbody.log \
-  --probe /path/to/head-nbody-probe.json
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=10 AUTO_JIT=10 \
+  "$DRIVER" -m pyperformance run \
+    --inherit-environ CINDERX_PLUGIN_ENABLE,PYTHONJITAUTO,AUTO_JIT \
+    --warmups 11 \
+    -p "$TARGET" \
+    -b nbody,raytrace,fannkuch,spectral_norm,scimark,float,nqueens \
+    -o /path/to/head-nbody.json
 ```
 
 probe 里应该能看到：
@@ -169,17 +231,16 @@ HIR 还要单独确认 specialized opcode 真的被 CinderX lowering 了。以 `
 推荐命令形态：
 
 ```bash
-python perf/scripts/run-cinderx-pyperformance-suppress.py \
-  --benchmarks richards,richards_super \
-  --mode rigorous \
-  --compile-after 1000 \
-  --cinderx-src /work/cinderx-head \
-  --output /path/to/head-richards.json \
-  --log /path/to/head-richards.log \
-  --probe /path/to/head-richards-probe.json
+CINDERX_PLUGIN_ENABLE=1 PYTHONJITAUTO=1000 AUTO_JIT=1000 \
+  "$DRIVER" -m pyperformance run \
+    --inherit-environ CINDERX_PLUGIN_ENABLE,PYTHONJITAUTO,AUTO_JIT \
+    --warmups 3 \
+    -p "$TARGET" \
+    -b richards,richards_super \
+    -o /path/to/head-richards.json
 ```
 
-这里不建议默认改成 `--compile-after 10`。原因是 `richards` 本身就是调用密集型 benchmark，默认阈值下应该能自然触发热点方法编译。正确问题是：
+这里不建议默认改成 `PYTHONJITAUTO=10`。原因是 `richards` 本身就是调用密集型 benchmark，默认阈值下应该能自然触发热点方法编译。正确问题是：
 
 - 默认阈值下热点方法是否 compiled？
 - compiled 方法里是否包含 task dispatch / attr / method 相关热点？
@@ -213,7 +274,7 @@ python perf/scripts/run-cinderx-pyperformance-suppress.py \
 
 对于低调用 / 长循环 benchmark：
 
-> `nbody`、`raytrace`、`fannkuch`、`spectral_norm`、`scimark`、`float`、`nqueens` 这类 benchmark 可能存在热点函数调用次数少、单次调用内部循环很重的问题。由于 CinderX JIT 按函数调用次数触发，默认 `compile_after=1000` 可能不足以评估这些用例的 JIT 优化。正式跑分使用 `compile_after=10` 和 `pyperformance --warmups=11`，并通过 probe 确认目标热点函数在 worker 中自然 compiled，通过 HIR 确认目标 specialized opcode 被 lowering。
+> `nbody`、`raytrace`、`fannkuch`、`spectral_norm`、`scimark`、`float`、`nqueens` 这类 benchmark 可能存在热点函数调用次数少、单次调用内部循环很重的问题。由于 CinderX JIT 按函数调用次数触发，默认 `PYTHONJITAUTO=1000` 可能不足以评估这些用例的 JIT 优化。正式跑分使用 `PYTHONJITAUTO=10` 和 `pyperformance --warmups=11`，并通过 probe 确认目标热点函数在 worker 中自然 compiled，通过 HIR 确认目标 specialized opcode 被 lowering。
 
 对于 `richards`：
 
