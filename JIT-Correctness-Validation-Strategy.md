@@ -46,6 +46,26 @@ JIT 的工程正确性不直接证明“整个系统永远正确”，而是拆�
 
 这里的核心不是“fallback 调用了通用 Python API 就一定保守”，而是 helper fallback 抛出的异常必须继续被原本应该捕获它的 frame handler 捕获。
 
+典型失败模式：
+
+```python
+def caught_flip(perm, k):
+    try:
+        perm[: k + 1] = perm[k::-1]
+    except ValueError:
+        return "caught"
+    return perm
+```
+
+如果 JIT 把 `perm[: k + 1] = perm[k::-1]` 折叠成一个 helper，例如 `CallStatic + CheckNeg`，helper 抛出的 `ValueError` 不能只在异常类型上等价；它还必须继承原 `STORE_SLICE` 所在 bytecode offset / FrameState / exception table 语义。否则解释器会在当前 frame 的 `except ValueError` 中返回 `"caught"`，JIT 却可能让异常直接逃出函数。
+
+这类优化的测试不能只断言“异常抛出来了”。至少还要证明：
+
+- fast path 确实命中，而不是退回 generic lowering
+- helper / fallback 抛出的异常类型和时机与解释器一致
+- 同一 may-raise 操作放在当前函数帧的 `try` / `except` protected region 内时，异常仍被 same-frame handler 捕获
+- 如果无法证明上述 exception edge 等价，protected region 内必须禁用该 folding 或回退 generic lowering
+
 ## PR 级 Living Checklist
 
 除了按阶段回答上面的 6 个问题，每个优化 PR 还应该填写一份轻量 correctness contract。

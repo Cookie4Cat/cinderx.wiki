@@ -52,6 +52,7 @@ Known non-goals:
 - HIR shape 或 opcode count 证据
 - deopt / FrameState 覆盖
 - may-raise helper 的异常传播测试
+- may-raise helper 位于当前 frame `try` / `except` / `finally` / `with` protected region 内时的 same-frame handler 测试
 - refcount-sensitive path 覆盖（仅当改动触到引用所有权、refcount insertion、helper 异常边、deopt live refs 等风险）
 - specialized opcode enabled / disabled 等价
 
@@ -93,9 +94,41 @@ refcount-sensitive PR 不要求机械覆盖所有模式，但 `Required tests` �
 - JIT on -> JIT off equivalence
 - specialized opcode enabled -> disabled equivalence
 - unprotected opcode -> opcode inside `co_exceptiontable` protected range
+- helper-raised exception escapes caller -> same-frame `try` / `except` catches it
 - outer `hasattr` / `getattr` sees exception -> same-frame property getter catches exception internally
 
 负例的目的不是让 fast path 继续命中，而是证明前提不成立时不会错误套用 fast path。
+
+## Worked Failure Mode: folded helper escapes same-frame handler
+
+这是示例，不是完整规范。
+
+```python
+def caught_flip(perm, k):
+    try:
+        perm[: k + 1] = perm[k::-1]
+    except ValueError:
+        return "caught"
+    return perm
+```
+
+风险模式：
+
+- 原始 bytecode 中，`__setitem__` / `STORE_SLICE` 抛出的 `ValueError` 位于当前 frame 的 `try` protected range 内
+- JIT 将多条切片相关 bytecode 折叠为一个 runtime helper，例如 `CallStatic + CheckNeg`
+- helper 确实抛出了正确异常，但新的 may-raise 点没有绑定到原 bytecode 的 protected range / FrameState
+- 结果是解释器返回 `"caught"`，JIT 让异常逃出当前函数
+
+Required tests:
+
+- JIT off / interpreter 路径返回 `"caught"`
+- JIT on 路径也返回 `"caught"`
+- HIR shape 或 opcode count 证明 fast path 确实命中，例如出现目标 `CallStatic`，而不是退回 `BuildSlice` / `StoreSubscr`
+- 对应 helper fallback 的异常类型、side effect 顺序和 same-frame handler 行为都与解释器一致
+
+Review rule:
+
+如果 folding、helper 替换或 specialized-opcode lowering 新增、删除、移动或合并了 may-raise 点，review 不能只问“异常类型是否一样”。还必须确认该 may-raise 点沿着原 bytecode 的 exception edge 传播；证明不了时，protected region 内应禁用 fast path 或回退 generic lowering。
 
 ## Randomized / Property / Metamorphic Tests
 
