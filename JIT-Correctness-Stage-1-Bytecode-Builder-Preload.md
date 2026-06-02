@@ -59,6 +59,8 @@
 
 adaptive / specialized opcode 的 inline cache 内容（缓存的指针、`type_version` / `keys_version`、slot 偏移 / index）是 CPython 可变的、版本门控的、borrowed 状态。它对 JIT 是不可信输入，不是已经成立的事实。
 
+不可信的原因不止一个：这些值可能是 borrowed / 版本门控、可能结构上根本不是它看起来的东西（如偏移落在对象头），也可能正在被并发或重入改写——编译可以从一个正在改对象的 side-effecting 操作里被同步触发（例如某个 dunder 回调中途修改了容器或类型），此刻读到的 cache 正处于被改写的中途。实例见 [Correctness Contract Case 1](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)。
+
 消费这些 cache 字段时，必须逐个字段回答：
 
 - 这个字段在编译期的有效性来自哪里：是静态结构保证，还是只有运行时 guard 跑完才成立？
