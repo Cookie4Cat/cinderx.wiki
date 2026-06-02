@@ -93,6 +93,7 @@ refcount-sensitive PR 不要求机械覆盖所有模式，但 `Required tests` �
 - monomorphic input -> changed runtime input type
 - JIT on -> JIT off equivalence
 - specialized opcode enabled -> disabled equivalence
+- trusted structural operand -> structurally-invalid operand（缓存偏移落在对象头部内而非实例 slot 区、缓存指针 stale / borrowed；区别于 “guard miss -> fallback”，这里前提看似成立但原始操作数结构非法）
 - unprotected opcode -> opcode inside `co_exceptiontable` protected range
 - helper-raised exception escapes caller -> same-frame `try` / `except` catches it
 - outer `hasattr` / `getattr` sees exception -> same-frame property getter catches exception internally
@@ -129,6 +130,53 @@ Required tests:
 Review rule:
 
 如果 folding、helper 替换或 specialized-opcode lowering 新增、删除、移动或合并了 may-raise 点，review 不能只问“异常类型是否一样”。还必须确认该 may-raise 点沿着原 bytecode 的 exception edge 传播；证明不了时，protected region 内应禁用 fast path 或回退 generic lowering。
+
+## Worked Failure Mode: 编译期信任 adaptive cache 原始操作数
+
+这是示例，不是完整规范。两个都是真实回归（test_ordered_dict / test_zipimport），共同根因：JIT 在 build HIR 时直接信任了 CPython adaptive inline cache 的原始操作数，而不是只信任它代表的、由运行时 guard 兜底的语义前提。
+
+注意这类 bug 和本页其它失败模式不同：它不是“输出代码语义和 CPython 不等价”，而是 JIT 编译器自身在消费不可信 cache 输入时出错（编译期解引用失效指针，或按非法偏移读内存）。运行时 guard 可能完全正确，bug 仍然存在。
+
+### Case 1 - 编译期解引用缓存的 borrowed descriptor（LOAD_ATTR_METHOD_WITH_VALUES）
+
+风险模式：
+
+- HIR lowering 把 inline cache 里缓存的 descriptor 指针定型成编译期常量，例如 `Type::fromObject(cached_descr)`
+- `Type::fromObject` 会解引用该指针（读 `ob_type` / refcount）来构造 object-spec
+- 但这个 descriptor 是 borrowed 的，其有效性只有运行时 helper 校验完 `type_version` / `keys_version` / descriptor 之后才成立
+- 结果：guard 还没运行，编译期就解引用了一个可能 stale / 已失效的 `PyObject*`
+
+修复方向：
+
+- 缓存指针在编译期当作不透明裸指针常量搬运（`Type::fromCPtr(...)`），原样传给 helper，由 helper 在运行时 guard 全通过后再解引用
+- 不在 build HIR 期间对它做任何 `Py_TYPE` / 定型 / refcount 读取
+
+Required tests:
+
+- HIR 测试断言 helper 的 descriptor 参数来自 `LoadConst`，且其类型是 `CPtr[...]` 而非 object-spec 常量（即证明编译期没有定型解引用）
+- fast path 命中正例，加 descriptor / version 不匹配的 fallback 负例
+
+### Case 2 - 缓存偏移落在对象头部内被当成实例字段偏移（LOAD_ATTR_SLOT）
+
+风险模式：
+
+- fast path 把 “specialized_opcode == LOAD_ATTR_SLOT” 直接等价于 “可以按缓存的 `attrCacheIndex()` 发一条 `LoadField`”
+- 但这隐含一个被放宽的前提：那个 index 是真正的实例字段偏移
+- CPython 3.14 下，某些被 quicken 成 LOAD_ATTR_SLOT 的属性（如 `obj.__class__` 走 `ob_type`），缓存 index 实际落在对象头部内（`< sizeof(PyObject)`）
+- 结果：按这个偏移 `LoadField` 读到的是对象头，错误消费了 specialized attr cache
+
+修复方向：
+
+- 收紧 fast path 前提：只有 `attrCacheIndex() >= sizeof(PyObject)`（确实越过对象头、落在实例字段区）才允许 lowering 到 `LoadField`
+- 否则 break 回退 generic LOAD_ATTR / LOAD_METHOD 路径
+
+Required tests:
+
+- 负例：构造一个被 quicken 成 LOAD_ATTR_SLOT、但偏移落在头部内的属性访问（如带 `__slots__` 的类上读 `obj.__class__`），先断言目标 specialized opcode 确实被触发，再断言 buildHIR 后 `LoadField == 0`、回退到 `LoadAttr`（不生成不安全的 `LoadField`）
+
+Review rule:
+
+消费 specialized opcode 时，不能把 “opcode 命中” 直接当成 “可以信任 cache 里的原始操作数”。逐字段问：这个操作数（指针 / 偏移）编译期可信吗？它的有效性是静态结构保证，还是只有运行时 guard 才成立？后者一律按不透明值搬运或先做范围校验，证明不了就回退 generic lowering。对应 intake 层规则见 [Stage 1 - inline cache 操作数是不可信输入](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Correctness-Stage-1-Bytecode-Builder-Preload)。
 
 ## Randomized / Property / Metamorphic Tests
 

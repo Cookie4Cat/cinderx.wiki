@@ -55,6 +55,22 @@
 
 这类改动的测试至少应该包含：目标 specialized opcode 的正例、guard miss 负例、异常边，以及 specialized opcode enabled / disabled 的语义等价。
 
+## inline cache 操作数是不可信输入
+
+adaptive / specialized opcode 的 inline cache 内容（缓存的指针、`type_version` / `keys_version`、slot 偏移 / index）是 CPython 可变的、版本门控的、borrowed 状态。它对 JIT 是不可信输入，不是已经成立的事实。
+
+消费这些 cache 字段时，必须逐个字段回答：
+
+- 这个字段在编译期的有效性来自哪里：是静态结构保证，还是只有运行时 guard 跑完才成立？
+- 凡是有效性只由下游运行时 guard 建立的字段，编译期只能按不透明值搬运：
+  - 缓存指针：当作裸指针常量（`CPtr`）原样传给 helper，禁止编译期解引用（不许 `Py_TYPE` / 定型 / 读 refcount / 读字段）
+  - 缓存偏移 / index：先校验落在合法范围内，禁止未经检查就当成实例字段偏移直接 lowering（例如真正的实例字段必须越过对象头，offset 至少 `sizeof(PyObject)`）
+- 校验失败或无法证明合法时，回退 generic lowering，不要在 fast path 里继续用这个原始操作数。
+
+一句话：cache 代表的语义前提由运行时 guard 负责；cache 本身的原始操作数由 intake 这一层负责校验。两件事不能互相顶替。
+
+具体反面案例见 [JIT Optimization Correctness Contract](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract) 的 “Worked Failure Mode: 编译期信任 adaptive cache 原始操作数”。
+
 ## 机器检查
 
 - bytecode offset 和 stack effect 检查

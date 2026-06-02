@@ -55,6 +55,7 @@ HIR 变换前后，函数在可观察行为上等价。
 
 - type fact 是否只在对应 guard 保护范围内使用
 - guard 是否 dominate 所有依赖这个前提的使用点
+- type fact 的构造本身是否安全：构造它（例如对缓存指针 `Type::fromObject` 定型）是否解引用了一个有效性要靠下游运行时 guard 才成立的值。type fact 不仅使用要被 guard 支配，构造也不能依赖编译期尚未成立的前提，这类值编译期只能按不透明 `CPtr` 常量搬运
 - guard miss 时是否有完整 deopt / fallback 路径
 - may-raise HIR 是否携带正确 `FrameState`
 - helper 替换是否保持异常类型、异常时机和 side effect 顺序
