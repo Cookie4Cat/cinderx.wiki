@@ -42,6 +42,19 @@
 - `perf` 单独给性能任务
   - 不和 telemetry 混跑
 
+## adaptive-aware 必须真正打开 specialization 链
+
+`adaptive-aware` 不只是换个 runner。它必须把 CPython 3.14 自适应链路真正打开、并跑到特化态，否则这条 lane 会假绿：opcode 还没被 quicken，JIT 根本没消费 specialized / attr-cache 路径，attr-cache 相关 bug 整条看不见。
+
+`Lib/test` 的 `adaptive-aware` lane 至少要保证：
+
+- specialized opcodes 和 attr caches 同时开启（`PYTHONJITSPECIALIZEDOPCODES=1` + `PYTHONJITATTRCACHES=1`）；只开一个或都不开，都可能让 attr-cache 相关 bug 整条消失
+- compile-after 阈值设成能让用例在测试时长内真正跨过特化 + 编译门槛（例如 `--adaptive-compile-after 24`），而不是高到从不特化
+- 配合 worker / dispatcher 隔离、单 worker 跑，让 quicken 状态稳定复现
+- 用 telemetry 验证目标 specialized opcode / 编译确实发生，而不是只看测试绿
+
+典型反面案例：`test.test_zipimport` 的 LOAD_ATTR_SLOT header-offset bug 只在 “dispatcher + frame-eval-adaptive-aware + compile-after=24 + specialized opcodes + attr caches” 同时满足时才稳定复现；普通 `unittest`、以及单独关掉 specialized opcodes 或 attr caches，都会通过。完整分析见 [Correctness Contract Case 2](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Optimization-Correctness-Contract)。
+
 ## PR
 
 PR 是主正确性门禁。

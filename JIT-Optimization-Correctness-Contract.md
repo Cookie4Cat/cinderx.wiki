@@ -160,10 +160,16 @@ Required tests:
 
 风险模式：
 
-- fast path 把 “specialized_opcode == LOAD_ATTR_SLOT” 直接等价于 “可以按缓存的 `attrCacheIndex()` 发一条 `LoadField`”
-- 但这隐含一个被放宽的前提：那个 index 是真正的实例字段偏移
-- CPython 3.14 下，某些被 quicken 成 LOAD_ATTR_SLOT 的属性（如 `obj.__class__` 走 `ob_type`），缓存 index 实际落在对象头部内（`< sizeof(PyObject)`）
-- 结果：按这个偏移 `LoadField` 读到的是对象头，错误消费了 specialized attr cache
+- fast path 把 “specialized_opcode == LOAD_ATTR_SLOT” 直接等价于 “可以按缓存的 `attrCacheIndex()` 发一条 `LoadField`”，原代码默认这个 index 一定是实例 slot 字段偏移
+- 但 CPython 3.14 下，某些被 quicken 成 LOAD_ATTR_SLOT 的属性（如 `obj.__class__`）缓存的 index 可能是 `0` 这种对象头部 offset，根本不是合法的实例字段偏移
+- 结果：`LoadField(receiver, attrCacheIndex(), ...)` 从对象头读了错数据；type-version guard 照过（类型确实没错），结果 guard 也只校验读出来的是否有效对象，都发现不了偏移本身用错了这件事
+
+如何被发现（实测复现）：
+
+- 端到端症状不是崩溃，而是逻辑被悄悄读错：`test.test_zipimport` 里 `CompressedZipImportTestCase.testPackageExplicitDirectories` 报 `ModuleNotFoundError: No module named 'a.b'`——import 机制中某次 attribute 访问被 quicken 成 header-offset 的 LOAD_ATTR_SLOT，JIT 读错字段后导致模块解析失败
+- 复现条件高度收敛，必须同时满足：`lib_test_runner` dispatcher + `frame-eval-adaptive-aware` + `--adaptive-compile-after 24` + `PYTHONJITSPECIALIZEDOPCODES=1` + `PYTHONJITATTRCACHES=1`，单 worker（cp3142 aarch64 daily build）
+- 普通 `unittest` 跑该用例通过；单独关掉 specialized opcodes 或 attr caches 也通过——任一条件不满足，这个 bug 整条消失
+- 这正是它能绕过门禁的原因：只有 adaptive 链真正跑到特化态、且 attr cache 路径被走到时才暴露。门禁侧的对策见 [Test Gate - adaptive-aware 必须真正打开 specialization 链](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Test-Gate-Strategy)
 
 修复方向：
 
