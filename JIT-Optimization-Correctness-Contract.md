@@ -186,7 +186,7 @@ Required tests:
 
 如何被发现（实测复现）：
 
-- 端到端症状不是崩溃，而是逻辑被悄悄读错：`test.test_zipimport` 里 `CompressedZipImportTestCase.testPackageExplicitDirectories` 报 `ModuleNotFoundError: No module named 'a.b'`——import 机制中某次 attribute 访问被 quicken 成 header-offset 的 LOAD_ATTR_SLOT，JIT 读错字段后导致模块解析失败
+- 端到端症状不是崩溃，而是逻辑被悄悄读错：`test.test_zipimport` 的 `CompressedZipImportTestCase.testPackageExplicitDirectories`（CPython 标准库 `test/test_zipimport.py`）。该用例把一个带显式目录项的 zip（`a/`、`a/b/`、`a/b/c/` 加各级 `__init__.py`）加到 `sys.path`，再 `importlib.import_module('a.b')`；本应从 zip 成功导入子包，实际报 `ModuleNotFoundError: No module named 'a.b'`——importlib / zipimport 路径中某次 attribute 访问被 quicken 成 header-offset 的 LOAD_ATTR_SLOT，JIT 把对象头当实例字段读，污染了导入状态
 - 复现条件高度收敛，必须同时满足：`lib_test_runner` dispatcher + `frame-eval-adaptive-aware` + `--adaptive-compile-after 24` + `PYTHONJITSPECIALIZEDOPCODES=1` + `PYTHONJITATTRCACHES=1`，单 worker（cp3142 aarch64 daily build）
 - 普通 `unittest` 跑该用例通过；单独关掉 specialized opcodes 或 attr caches 也通过——任一条件不满足，这个 bug 整条消失
 - 这正是它能绕过门禁的原因：只有 adaptive 链真正跑到特化态、且 attr cache 路径被走到时才暴露。门禁侧的对策见 [Test Gate - adaptive-aware 必须真正打开 specialization 链](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Test-Gate-Strategy)
