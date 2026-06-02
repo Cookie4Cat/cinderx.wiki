@@ -146,6 +146,26 @@ Review rule:
 - 但这个 descriptor 是 borrowed 的，其有效性只有运行时 helper 校验完 `type_version` / `keys_version` / descriptor 之后才成立
 - 结果：guard 还没运行，编译期就解引用了一个可能 stale / 已失效的 `PyObject*`
 
+如何被发现（实测复现）：
+
+- 真实失败用例：`test.test_ordered_dict` 的 `CPythonOrderedDictTests.test_issue119004_change_size_by_delete_key`（CPython 标准库 `test/test_ordered_dict.py`）
+- 症状是编译期崩溃，不是输出不对。触发链：比较两个 OrderedDict 进入 `odict_richcompare` → 比较 key 时调 `Key.__eq__()` → `__eq__` 里的 `self.side_effect()` 是一次方法 load，被 3.14 adaptive interpreter quicken 成 `LOAD_ATTR_METHOD_WITH_VALUES`；JIT 编译这个 `__eq__` 时进入 `emitLoadAttr` 对应分支，对 cache 里的 descr 调 `Type::fromObject` 解引用 → 崩
+- destabilize 的根源是 reentrancy：测试类 `_TriggerSideEffectOnEqual` 的 `__eq__` 在比较中途制造 side effect（`del dict1[TODEL]`，即 CPython issue119004 的“比较时改容器大小”场景），使被编译函数的 inline cache descriptor 处于 borrowed / 不稳定状态——这正是“编译期不可解引用 cache 内容”的现实理由
+- 同样要靠 adaptive-aware（specialized opcodes + attr caches 同时开、跑到特化态）才会暴露，普通 `unittest` 不复现。门禁侧见 [Test Gate - adaptive-aware 必须真正打开 specialization 链](https://github.com/Cookie4Cat/cinderx/wiki/JIT-Test-Gate-Strategy)
+
+崩溃 native 栈（自上而下），可作为这类 bug 的识别指纹：
+
+```text
+PyType_IsSubtype
+jit::hir::Type::fromTypeImpl
+jit::hir::Type::fromObject
+jit::hir::HIRBuilder::emitLoadAttr
+...
+JITRT_CallFunctionEx
+PyObject_RichCompare
+odict_richcompare
+```
+
 修复方向：
 
 - 缓存指针在编译期当作不透明裸指针常量搬运（`Type::fromCPtr(...)`），原样传给 helper，由 helper 在运行时 guard 全通过后再解引用
